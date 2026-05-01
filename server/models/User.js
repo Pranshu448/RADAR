@@ -22,7 +22,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
     default: ""
-  }
+  },
+  pendingLinks: [{
+    type: String,
+    trim: true
+  }]
 });
 
 module.exports = mongoose.model("User", userSchema);

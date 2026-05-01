@@ -47,10 +47,22 @@ const startServer = async () => {
 
 // 🔹 Routes
 app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/briefs", require("./routes/briefRoutes"));
 
 // 🔹 Test route (optional but useful)
 app.get("/", (req, res) => {
   res.send("API is running...");
+});
+
+// 🔹 Debug route to manually trigger brief generation
+const { generateBriefs } = require("./services/cronService");
+app.get("/api/debug/generate-briefs", async (req, res) => {
+  try {
+    const briefs = await generateBriefs();
+    res.json({ message: "Brief generation completed", briefs });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // 🔹 404 Handler
@@ -65,4 +77,9 @@ app.use((err, req, res, next) => {
 });
 
 // 🔹 Server start
-startServer();
+const { startDailyCron } = require("./services/cronService");
+
+startServer().then(() => {
+  // Start background cron jobs after server is up
+  startDailyCron();
+});

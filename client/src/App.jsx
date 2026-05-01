@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
 import './App.css'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
@@ -156,6 +157,7 @@ function App() {
   const [token, setToken] = useState(() => readTokenFromStorage())
   const [isLoggedIn, setIsLoggedIn] = useState(Boolean(readTokenFromStorage()))
   const [profile, setProfile] = useState(null)
+  const [latestBrief, setLatestBrief] = useState(null)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isBriefSettingsOpen, setIsBriefSettingsOpen] = useState(false)
   const [savedLinks, setSavedLinks] = useState([])
@@ -267,6 +269,20 @@ function App() {
 
         setProfile(data.user)
         setIsLoggedIn(true)
+
+        // Fetch latest brief
+        try {
+          const briefResponse = await fetch(`${API_BASE_URL}/api/briefs`, {
+            headers: { Authorization: `Bearer ${token}` }
+          })
+          if (briefResponse.ok) {
+            const briefData = await briefResponse.json()
+            setLatestBrief(briefData)
+          }
+        } catch (err) {
+          console.error("Failed to load brief", err)
+        }
+
         setStatus('Your brief is ready.')
         window.history.replaceState({}, '', BRIEF_ROUTE)
       } catch (loadError) {
@@ -640,28 +656,16 @@ function App() {
               </div>
 
               <div className="brief-editor" role="document" tabIndex={0}>
-                <p className="brief-editor-dek">{todaysBrief.dek}</p>
-                <p>{todaysBrief.intro}</p>
-
-                {todaysBrief.sections.map((section) => (
-                  <section key={section.heading} className="brief-editor-section">
-                    <p className="brief-section-eyebrow">{section.eyebrow}</p>
-                    <h2 className="brief-section-heading">{section.heading}</h2>
-                    <p>{section.body}</p>
-                  </section>
-                ))}
-
-                <section className="brief-editor-section">
-                  <p className="brief-section-eyebrow">Keep watching</p>
-                  <h2 className="brief-section-heading">Signals to keep in view next.</h2>
-                  <ul className="brief-watchlist-list">
-                    {todaysBrief.watchlist.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </section>
-
-                <p>{todaysBrief.closing}</p>
+                {latestBrief ? (
+                  <div className="brief-markdown-content">
+                    <ReactMarkdown>{latestBrief.content}</ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="brief-empty-state" style={{ padding: '2rem 0', textAlign: 'center' }}>
+                    <h2 style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>No brief available yet.</h2>
+                    <p>Add some links in Settings and wait for your first generation to run.</p>
+                  </div>
+                )}
               </div>
             </section>
 
