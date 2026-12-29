@@ -1,0 +1,370 @@
+[
+  {
+    "id": 1,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><script>track(1)</script></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><script>track(2)</script></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 2,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><style>p{color:red}</style></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><style>p{color:blue}</style></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 3,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><nav>News</nav></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><nav>Latest news</nav></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 4,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><footer>2025</footer></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><footer>2026</footer></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 5,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><div id=\"cookie\">Accept</div></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><div id=\"cookie\">Reject</div></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 6,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><noscript>Scripts required</noscript></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 7,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><svg><title>Old logo</title></svg></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div><svg><title>New logo</title></svg></div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 8,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Updated 2 hours ago</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Updated 5 hours ago</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 9,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Build affe1200</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Build deadbeef</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 10,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Generated 2026-02-01T10:00:00Z</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Generated 2026-02-01T12:00:00Z</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "NO_CHANGE"
+  },
+  {
+    "id": 11,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Views: 523</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Views: 624</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_NOISE"
+  },
+  {
+    "id": 12,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Sponsored: Cloud hosting</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Sponsored: Domain registration</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_NOISE"
+  },
+  {
+    "id": 13,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Visitors online: 21</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Visitors online: 39</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_NOISE"
+  },
+  {
+    "id": 14,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Page visits: 1200</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Page visits: 1300</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_NOISE"
+  },
+  {
+    "id": 15,
+    "bucket": "noise",
+    "watch_condition": "Alert when monthly price changes",
+    "before": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Advertisement: Travel insurance</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Team subscription pricing</title></head><body><nav>Overview | Support</nav><main><h1>Team subscription pricing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Monthly price remains $29 per seat.</p><div>Advertisement: New flights</div><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_NOISE"
+  },
+  {
+    "id": 16,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to SWE intern India",
+    "before": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>No vacancies</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>SWE intern India — Bengaluru, apply now</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 17,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to Pro price",
+    "before": "<!doctype html><html><head><title>Cloud plans</title></head><body><nav>Overview | Support</nav><main><h1>Cloud plans</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $19 per month</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Cloud plans</title></head><body><nav>Overview | Support</nav><main><h1>Cloud plans</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $24 per month</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 18,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to payments API deprecated",
+    "before": "<!doctype html><html><head><title>Developer changelog</title></head><body><nav>Overview | Support</nav><main><h1>Developer changelog</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Payments API generally available</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Developer changelog</title></head><body><nav>Overview | Support</nav><main><h1>Developer changelog</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Payments API deprecated effective June 30</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 19,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to applications open",
+    "before": "<!doctype html><html><head><title>Campus housing</title></head><body><nav>Overview | Support</nav><main><h1>Campus housing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Applications closed for autumn</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Campus housing</title></head><body><nav>Overview | Support</nav><main><h1>Campus housing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Applications open for autumn</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 20,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to camera in stock",
+    "before": "<!doctype html><html><head><title>Store inventory</title></head><body><nav>Overview | Support</nav><main><h1>Store inventory</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Mirrorless camera sold out</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Store inventory</title></head><body><nav>Overview | Support</nav><main><h1>Store inventory</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Mirrorless camera in stock</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 21,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to night train restored",
+    "before": "<!doctype html><html><head><title>Rail timetable</title></head><body><nav>Overview | Support</nav><main><h1>Rail timetable</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Night train suspended</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Rail timetable</title></head><body><nav>Overview | Support</nav><main><h1>Rail timetable</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Night train restored from Monday</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 22,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to scholarship deadline extended",
+    "before": "<!doctype html><html><head><title>University grants</title></head><body><nav>Overview | Support</nav><main><h1>University grants</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Scholarship deadline May 2</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>University grants</title></head><body><nav>Overview | Support</nav><main><h1>University grants</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Scholarship deadline extended to May 18</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 23,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to database outage",
+    "before": "<!doctype html><html><head><title>Cloud status</title></head><body><nav>Overview | Support</nav><main><h1>Cloud status</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Database operating normally</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Cloud status</title></head><body><nav>Overview | Support</nav><main><h1>Cloud status</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Database outage in Frankfurt</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 24,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to version 4 released",
+    "before": "<!doctype html><html><head><title>SDK releases</title></head><body><nav>Overview | Support</nav><main><h1>SDK releases</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Version 4 in beta</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>SDK releases</title></head><body><nav>Overview | Support</nav><main><h1>SDK releases</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Version 4 released for all platforms</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 25,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to early bird registration",
+    "before": "<!doctype html><html><head><title>Conference</title></head><body><nav>Overview | Support</nav><main><h1>Conference</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Tickets coming soon</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Conference</title></head><body><nav>Overview | Support</nav><main><h1>Conference</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Early bird registration starts today</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 26,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to retention period",
+    "before": "<!doctype html><html><head><title>Data protection</title></head><body><nav>Overview | Support</nav><main><h1>Data protection</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Retention period 30 days</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Data protection</title></head><body><nav>Overview | Support</nav><main><h1>Data protection</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Retention period 90 days</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 27,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to checked bag fee",
+    "before": "<!doctype html><html><head><title>Airline baggage</title></head><body><nav>Overview | Support</nav><main><h1>Airline baggage</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Checked bag fee $35</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Airline baggage</title></head><body><nav>Overview | Support</nav><main><h1>Airline baggage</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Checked bag fee $40</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 28,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to Sunday hours",
+    "before": "<!doctype html><html><head><title>Public library</title></head><body><nav>Overview | Support</nav><main><h1>Public library</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Sunday hours 10am to noon</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Public library</title></head><body><nav>Overview | Support</nav><main><h1>Public library</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Sunday hours 10am to 6pm</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 29,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to request quota",
+    "before": "<!doctype html><html><head><title>API limits</title></head><body><nav>Overview | Support</nav><main><h1>API limits</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Request quota 500 per day</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>API limits</title></head><body><nav>Overview | Support</nav><main><h1>API limits</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Request quota 1000 per day</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 30,
+    "bucket": "match",
+    "watch_condition": "Notify me about changes to PhD position robotics",
+    "before": "<!doctype html><html><head><title>Research lab</title></head><body><nav>Overview | Support</nav><main><h1>Research lab</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>No openings</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Research lab</title></head><body><nav>Overview | Support</nav><main><h1>Research lab</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>PhD position in robotics available</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "TRIGGER"
+  },
+  {
+    "id": 31,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to SWE intern India",
+    "before": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>No vacancies</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>SWE intern in Canada</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 32,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to Pro price",
+    "before": "<!doctype html><html><head><title>Billing</title></head><body><nav>Overview | Support</nav><main><h1>Billing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $19</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Billing</title></head><body><nav>Overview | Support</nav><main><h1>Billing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $19. Enterprise support is included</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 33,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to payments API deprecated",
+    "before": "<!doctype html><html><head><title>API news</title></head><body><nav>Overview | Support</nav><main><h1>API news</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Payments API stable</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>API news</title></head><body><nav>Overview | Support</nav><main><h1>API news</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Search API deprecated</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 34,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to refrigerator discount",
+    "before": "<!doctype html><html><head><title>Appliances</title></head><body><nav>Overview | Support</nav><main><h1>Appliances</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Regular prices</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Appliances</title></head><body><nav>Overview | Support</nav><main><h1>Appliances</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Oven discount 15 percent</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 35,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to scholarship deadline",
+    "before": "<!doctype html><html><head><title>School</title></head><body><nav>Overview | Support</nav><main><h1>School</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Term begins July 5</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>School</title></head><body><nav>Overview | Support</nav><main><h1>School</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Term begins July 9</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 36,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to Paris fare",
+    "before": "<!doctype html><html><head><title>Flights</title></head><body><nav>Overview | Support</nav><main><h1>Flights</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Paris fare $200</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Flights</title></head><body><nav>Overview | Support</nav><main><h1>Flights</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Berlin fare $100. Paris fare $200</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [],
+    "expected": "SUPPRESS_IRRELEVANT"
+  },
+  {
+    "id": 37,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to SWE intern India",
+    "before": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>No vacancies</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Engineering careers</title></head><body><nav>Overview | Support</nav><main><h1>Engineering careers</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>SWE intern India — Bengaluru, apply now</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [
+      "SWE intern India — Bengaluru, apply now"
+    ],
+    "expected": "SUPPRESS_DUPLICATE"
+  },
+  {
+    "id": 38,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to Pro price",
+    "before": "<!doctype html><html><head><title>Cloud plans</title></head><body><nav>Overview | Support</nav><main><h1>Cloud plans</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $19 per month</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Cloud plans</title></head><body><nav>Overview | Support</nav><main><h1>Cloud plans</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Pro price $24 per month</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [
+      "Pro price $24 per month"
+    ],
+    "expected": "SUPPRESS_DUPLICATE"
+  },
+  {
+    "id": 39,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to payments API deprecated",
+    "before": "<!doctype html><html><head><title>Developer changelog</title></head><body><nav>Overview | Support</nav><main><h1>Developer changelog</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Payments API generally available</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Developer changelog</title></head><body><nav>Overview | Support</nav><main><h1>Developer changelog</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Payments API deprecated effective June 30</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [
+      "Payments API deprecated effective June 30"
+    ],
+    "expected": "SUPPRESS_DUPLICATE"
+  },
+  {
+    "id": 40,
+    "bucket": "other",
+    "watch_condition": "Notify me about changes to applications open",
+    "before": "<!doctype html><html><head><title>Campus housing</title></head><body><nav>Overview | Support</nav><main><h1>Campus housing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Applications closed for autumn</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "after": "<!doctype html><html><head><title>Campus housing</title></head><body><nav>Overview | Support</nav><main><h1>Campus housing</h1><p>Read the latest details below. Subscribe to receive updates about changes to this page and contact our support team if you have questions.</p><p>Applications open for autumn</p><p>For more information, visit the help center or review our frequently asked questions. Contact the team directly for assistance with your account.</p></main><footer>Privacy | Terms</footer></body></html>",
+    "past_alerts": [
+      "Applications open for autumn"
+    ],
+    "expected": "SUPPRESS_DUPLICATE"
+  }
+]

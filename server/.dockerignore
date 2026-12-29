@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!main.py
+!core/
+!agent/
+!routes/
+!fetcher/
+!notifier/
+**/__pycache__
+**/.env*

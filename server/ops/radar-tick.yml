@@ -1,0 +1,27 @@
+name: RADAR scheduled checks
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: radar-tick
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - name: Request due monitors
+        env:
+          RADAR_API_URL: ${{ secrets.RADAR_API_URL }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$RADAR_API_URL" == https://* && -n "$INTERNAL_CRON_SECRET" ]]
+          stamp=$(python3 -c 'import time; print(time.time_ns()//1000000)')
+          signature=$(python3 -c 'import os,hmac,sys; print(hmac.digest(os.environ["INTERNAL_CRON_SECRET"].encode(),sys.argv[1].encode(),"sha256").hex())' "$stamp")
+          curl --fail --silent --show-error --max-time 1200 \
+            --data-binary "$stamp" -H "X-ChangeRadar-Signature: $signature" \
+            "${RADAR_API_URL%/}/internal/tick" |
+            python3 -c 'import json,sys; data=json.load(sys.stdin); failed=sum(row["status"]=="failed" for row in data["results"]); print(data["processed"], "checks,", failed, "failed"); sys.exit(bool(failed))'

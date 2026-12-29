@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import Brand from './Brand.jsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import './App.css'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
 const TOKEN_STORAGE_KEY = 'chronos_token'
-const HERO_HEADLINE_PREFIX = 'Turn scattered links into one '
-const HERO_HEADLINE_HIGHLIGHT = 'daily brief'
-const HERO_HEADLINE_SUFFIX = ' that actually helps you start the day.'
+const HERO_HEADLINE_PREFIX = 'Get '
+const HERO_HEADLINE_HIGHLIGHT = 'alerts'
+const HERO_HEADLINE_SUFFIX = ' when a webpage changes. You decide what matters.'
 const HERO_HEADLINE = `${HERO_HEADLINE_PREFIX}${HERO_HEADLINE_HIGHLIGHT}${HERO_HEADLINE_SUFFIX}`
 const BRIEF_ROUTE = '/brief'
-const DEFAULT_BRIEF_TIME = '08:00'
-
 const readTokenFromStorage = () => localStorage.getItem(TOKEN_STORAGE_KEY) || ''
 const getBriefDateLabel = () =>
   new Intl.DateTimeFormat('en-US', {
@@ -18,110 +17,121 @@ const getBriefDateLabel = () =>
     month: 'long',
     day: 'numeric'
   }).format(new Date())
-const getSavedLinksStorageKey = (email) => `chronos_saved_links:${email}`
-const getBriefTimeStorageKey = (email) => `chronos_brief_time:${email}`
-const readSavedLinks = (email) => {
+const formatDateTime = (value) => {
+  if (!value) return 'Not scheduled yet'
+
   try {
-    return JSON.parse(localStorage.getItem(getSavedLinksStorageKey(email)) || '[]')
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(new Date(value))
   } catch {
-    return []
+    return 'Not scheduled yet'
   }
 }
-const readBriefTime = (email) => localStorage.getItem(getBriefTimeStorageKey(email)) || DEFAULT_BRIEF_TIME
+
+const getEtaLabel = (hours = 24) => {
+  if (hours <= 1) return 'about 1 hour'
+  if (hours < 24) return `about ${hours} hours`
+  return 'about 24 hours'
+}
 
 const featureCards = [
   {
     tone: 'wide',
-    eyebrow: 'Signal intake',
-    title: 'Track the links that matter',
-    copy: 'Add creators, newsletters, threads, research pages, and articles you want ChronoBrief to watch every day.',
-    pills: ['Newsletters', 'Research', 'Threads', 'Articles', 'Creators']
+    eyebrow: 'Page monitoring',
+    title: 'Choose a page to watch',
+    copy: 'Paste a public URL and describe what you want to know. Try “Alert me when a software internship opens in India.”',
+    pills: ['Job boards', 'Pricing', 'API docs', 'Releases', 'Stock']
   },
   {
     tone: 'brief',
-    eyebrow: 'Daily clarity',
-    title: 'Wake up to one clear brief',
-    copy: 'ChronoBrief turns scattered updates into a focused summary so you do not lose time checking every source manually.'
+    eyebrow: 'Change detection',
+    title: 'Filter out the noise',
+    copy: 'RADAR compares each update with your rule and past alerts to filter out layout edits, unrelated changes and reposts.'
   },
   {
     tone: 'premium',
-    eyebrow: 'Higher coverage',
-    title: 'Grow with premium coverage',
-    copy: 'Premium users get more updates across more links in a single day, so fast-moving topics stay truly current.'
+    eyebrow: 'Page Q&A',
+    title: 'Ask the page a question',
+    copy: 'Ask “Which roles are open in Bengaluru?” RADAR answers from the latest saved content and shows the passages it used.'
   }
 ]
 
 const workflowCards = [
   {
     label: 'Step 01',
-    display: 'Capture.',
-    title: 'Collect from your saved sources',
-    copy: 'ChronoBrief watches the links you add and checks for meaningful changes and fresh posts.'
+    display: 'Watch',
+    title: 'Set a watch condition',
+    copy: 'Add a URL, describe the change you care about and choose how often to check. The first scan saves a baseline.'
   },
   {
     label: 'Step 02',
-    display: 'Distill.',
-    title: 'Condense the noise',
-    copy: 'Important updates are filtered, grouped, and turned into a briefing that feels readable instead of overwhelming.'
+    display: 'Compare',
+    title: 'Compare page snapshots',
+    copy: 'If the page is unchanged, RADAR skips AI. Otherwise, it checks the differences against your rule and previous alerts.'
   },
   {
     label: 'Step 03',
-    display: 'Deliver.',
-    title: 'Deliver on your schedule',
-    copy: 'Your digest is ready when your day starts, with stronger coverage for premium users who track more sources.'
+    display: 'Alert',
+    title: 'Review a match',
+    copy: 'Review the matching excerpt in RADAR or send alerts to your inbox, a Discord channel or a custom webhook.'
   }
 ]
 
 const workflowLogs = [
-  '> Fetching 15 saved links from MongoDB...',
-  '> ChronoBrief AI agent initializing...',
-  '> Condensing content...',
-  '> Email digest successfully dispatched.'
+  '> Checking the careers page...',
+  '> Found two new internships.',
+  '> Rule matched one software role in India.',
+  '> Alert saved for Bengaluru · SWE Intern.'
 ]
 
 const plans = [
   {
-    name: 'Starter',
-    price: '$5',
-    suffix: '/month',
+    name: 'Careers page',
+    price: 'Job',
+    suffix: 'alerts',
     points: [
-      'Daily brief for essential saved links',
-      'Built for personal tracking and lightweight monitoring',
-      'A clean daily summary delivered in one place'
+      'Watch a company’s open positions',
+      'Specify a role, location or experience level',
+      'Get an alert when a matching role opens'
     ]
   },
   {
-    name: 'Premium',
-    price: '$12',
-    suffix: '/month',
-    badge: 'Most value',
+    name: 'Developer changelog',
+    price: 'API',
+    suffix: 'alerts',
+    badge: 'For developers',
     points: [
-      'More updates across more links each day',
-      'Better fit for fast-moving topics and research-heavy workflows',
-      'Priority coverage for users who need higher update volume'
+      'Follow an API changelog',
+      'Watch for endpoint deprecations or new limits',
+      'Review the exact lines that changed'
     ]
   }
 ]
 
 const faqs = [
   {
-    question: 'What does ChronoBrief do?',
-    answer: 'ChronoBrief watches the links you care about and turns fresh changes into a daily briefing.'
+    question: 'When will I get my first alert?',
+    answer: 'Your first check saves the page as a starting point. A later check can trigger an alert when a new change matches your rule.'
   },
   {
-    question: 'Why would I choose Premium?',
-    answer: 'Premium is designed for users who follow more links and want more update coverage during the day.'
+    question: 'How often can I check a page?',
+    answer: 'Choose an interval of 15 minutes or longer for each monitor. You can also select Run check to scan a page on demand.'
   },
   {
-    question: 'Do I need technical knowledge?',
-    answer: 'No. The product is meant to feel simple: connect, save sources, and receive your brief.'
+    question: 'Can I see why a change was skipped?',
+    answer: 'Yes. Open Checks and expand a run to see the decision, the steps RADAR took and any differences it found.'
   }
 ]
 
 const todaysBrief = {
   edition: 'Today\'s brief',
   title: 'A quieter way to catch up',
-  dek: 'ChronoBrief scanned your saved sources overnight and turned the meaningful changes into a clean morning read.',
+  dek: 'RADAR scanned your saved sources overnight and turned the meaningful changes into a clean morning read.',
   intro:
     'Good morning. Here is the signal worth carrying into the day: a few meaningful shifts, a few themes gaining momentum, and the links that deserve attention before everything starts to fragment across tabs.',
   sections: [
@@ -135,13 +145,13 @@ const todaysBrief = {
       eyebrow: 'What changed',
       heading: 'Three saved sources moved from background noise to actual relevance.',
       body:
-        'Two long-followed newsletters published unusually concrete guidance this morning, while a creator thread reframed the same topic from the operator side. Together, they point in the same direction, which is exactly the kind of overlap ChronoBrief elevates instead of leaving scattered.'
+        'Two long-followed newsletters published unusually concrete guidance this morning, while a creator thread reframed the same topic from the operator side. Together, they point in the same direction, which is exactly the kind of overlap RADAR elevates instead of leaving scattered.'
     },
     {
       eyebrow: 'Why it matters',
       heading: 'The useful edge is not seeing more links. It is seeing the pattern sooner.',
       body:
-        'When the same idea starts surfacing independently across different saved sources, it usually means the market has moved beyond speculation. ChronoBrief treats that overlap as a stronger signal, so your morning brief feels editorial instead of merely aggregated.'
+        'When the same idea starts surfacing independently across different saved sources, it usually means the market has moved beyond speculation. RADAR treats that overlap as a stronger signal, so your morning brief feels editorial instead of merely aggregated.'
     }
   ],
   watchlist: [
@@ -150,7 +160,7 @@ const todaysBrief = {
     'Founder threads are becoming more useful when paired with slower, better-written analysis from newsletters.'
   ],
   closing:
-    'That is the read for today. If you want to change what tomorrow looks like, open the profile menu to manage saved links or adjust how ChronoBrief builds your brief.'
+    'That is the read for today. If you want to change what tomorrow looks like, open the profile menu to manage saved links or adjust how RADAR builds your brief.'
 }
 
 function App() {
@@ -158,13 +168,14 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(Boolean(readTokenFromStorage()))
   const [profile, setProfile] = useState(null)
   const [latestBrief, setLatestBrief] = useState(null)
+  const [dashboard, setDashboard] = useState(null)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isBriefSettingsOpen, setIsBriefSettingsOpen] = useState(false)
-  const [savedLinks, setSavedLinks] = useState([])
   const [newLink, setNewLink] = useState('')
-  const [briefDeliveryTime, setBriefDeliveryTime] = useState(DEFAULT_BRIEF_TIME)
-  const [status, setStatus] = useState('Connect Google to start your daily ChronoBrief brief.')
+  const [status, setStatus] = useState('Connect Google to start your daily RADAR brief.')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [triggeringScan, setTriggeringScan] = useState(false)
   const [typedHeadline, setTypedHeadline] = useState('')
   const [terminalLines, setTerminalLines] = useState(() => workflowLogs.map(() => ''))
   const [activeWorkflowCard, setActiveWorkflowCard] = useState(0)
@@ -264,32 +275,42 @@ function App() {
         const data = await response.json()
 
         if (!response.ok) {
-          throw new Error(data.message || 'Unable to load profile')
+          const details = []
+          if (data.errorCategory) details.push(`Category: ${data.errorCategory}`)
+          if (data.requestId) details.push(`Request ID: ${data.requestId}`)
+          const fullMsg = details.length ? `${data.message || 'Unable to load profile'} (${details.join(' | ')})` : (data.message || 'Unable to load profile')
+          throw new Error(fullMsg)
         }
 
         setProfile(data.user)
         setIsLoggedIn(true)
 
-        // Fetch latest brief
-        try {
-          const briefResponse = await fetch(`${API_BASE_URL}/api/briefs`, {
-            headers: { Authorization: `Bearer ${token}` }
-          })
-          if (briefResponse.ok) {
-            const briefData = await briefResponse.json()
-            setLatestBrief(briefData)
-          }
-        } catch (err) {
-          console.error("Failed to load brief", err)
+        const dashboardResponse = await fetch(`${API_BASE_URL}/api/briefs/dashboard`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+
+        const dashboardData = dashboardResponse.ok ? await dashboardResponse.json() : null
+
+        if (dashboardResponse.ok) {
+          setDashboard(dashboardData)
+          setLatestBrief(dashboardData.latestBrief || null)
+          setNewLink(dashboardData.monitoredLink || '')
+          setStatus(
+            dashboardData.monitoredLink
+              ? `Monitoring is active. Next summary arrives ${getEtaLabel(dashboardData.etaHours)}.`
+              : 'Add one webpage link to start your first monitored brief.'
+          )
+        } else {
+          setStatus('Your brief workspace is ready.')
         }
 
-        setStatus('Your brief is ready.')
         window.history.replaceState({}, '', BRIEF_ROUTE)
       } catch (loadError) {
         localStorage.removeItem(TOKEN_STORAGE_KEY)
         setToken('')
         setProfile(null)
         setIsLoggedIn(false)
+        setDashboard(null)
         setError(loadError.message)
         setStatus('Your session expired. Please sign in again.')
       }
@@ -484,31 +505,6 @@ function App() {
   }, [isProfileMenuOpen])
 
   useEffect(() => {
-    if (!profile?.email) {
-      return
-    }
-
-    setSavedLinks(readSavedLinks(profile.email))
-    setBriefDeliveryTime(readBriefTime(profile.email))
-  }, [profile?.email])
-
-  useEffect(() => {
-    if (!profile?.email) {
-      return
-    }
-
-    localStorage.setItem(getSavedLinksStorageKey(profile.email), JSON.stringify(savedLinks))
-  }, [profile?.email, savedLinks])
-
-  useEffect(() => {
-    if (!profile?.email) {
-      return
-    }
-
-    localStorage.setItem(getBriefTimeStorageKey(profile.email), briefDeliveryTime)
-  }, [briefDeliveryTime, profile?.email])
-
-  useEffect(() => {
     if (!isBriefSettingsOpen) {
       return undefined
     }
@@ -525,7 +521,7 @@ function App() {
   }, [isBriefSettingsOpen])
 
   const handleLogin = () => {
-    window.location.href = `${API_BASE_URL}/api/auth/google`
+    window.location.href = "/dashboard"
   }
 
   const handleLogout = () => {
@@ -533,6 +529,7 @@ function App() {
     setToken('')
     setProfile(null)
     setIsLoggedIn(false)
+    setDashboard(null)
     setIsProfileMenuOpen(false)
     setIsBriefSettingsOpen(false)
     setError('')
@@ -543,23 +540,137 @@ function App() {
   const handleAddLink = (event) => {
     event.preventDefault()
 
-    const trimmedLink = newLink.trim()
+    const saveLink = async () => {
+      const trimmedLink = newLink.trim()
 
-    if (!trimmedLink || savedLinks.includes(trimmedLink)) {
-      return
+      if (!trimmedLink) {
+        setError('Please enter a valid webpage URL.')
+        return
+      }
+
+      try {
+        setSaving(true)
+        setError('')
+        setStatus('Saving your monitored webpage and preparing your brief...')
+
+        const response = await fetch(`${API_BASE_URL}/api/briefs/monitor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ url: trimmedLink })
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          const details = []
+          if (data.errorCategory) details.push(`Category: ${data.errorCategory}`)
+          if (data.requestId) details.push(`Request ID: ${data.requestId}`)
+          const fullMsg = details.length ? `${data.message || 'Unable to save the webpage.'} (${details.join(' | ')})` : (data.message || 'Unable to save the webpage.')
+          throw new Error(fullMsg)
+        }
+
+        setDashboard(data.dashboard)
+        setLatestBrief(data.dashboard.latestBrief || null)
+        setNewLink(data.dashboard.monitoredLink || trimmedLink)
+        setStatus(data.message)
+      } catch (saveError) {
+        setError(saveError.message)
+      } finally {
+        setSaving(false)
+      }
     }
 
-    setSavedLinks((prev) => [trimmedLink, ...prev])
-    setNewLink('')
+    saveLink()
   }
 
-  const handleRemoveLink = (linkToRemove) => {
-    setSavedLinks((prev) => prev.filter((link) => link !== linkToRemove))
+  const handleRemoveLink = () => {
+    const removeLink = async () => {
+      try {
+        setSaving(true)
+        setError('')
+        setStatus('Removing your monitored webpage...')
+
+        const response = await fetch(`${API_BASE_URL}/api/briefs/monitor`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` }
+        })
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          const details = []
+          if (data.errorCategory) details.push(`Category: ${data.errorCategory}`)
+          if (data.requestId) details.push(`Request ID: ${data.requestId}`)
+          const fullMsg = details.length ? `${data.message || 'Unable to remove the webpage.'} (${details.join(' | ')})` : (data.message || 'Unable to remove the webpage.')
+          throw new Error(fullMsg)
+        }
+
+        setDashboard(data.dashboard)
+        setLatestBrief(null)
+        setNewLink('')
+        setStatus(data.message)
+      } catch (removeError) {
+        setError(removeError.message)
+      } finally {
+        setSaving(false)
+      }
+    }
+
+    removeLink()
+  }
+
+  const handleTriggerScan = async () => {
+    try {
+      setTriggeringScan(true)
+      setError('')
+      setStatus('Running a manual scan for your monitored webpage...')
+
+      const response = await fetch(`${API_BASE_URL}/api/briefs/trigger-scan`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ skipEmail: true })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        const details = []
+        if (data.errorCategory) details.push(`Category: ${data.errorCategory}`)
+        if (data.requestId) details.push(`Request ID: ${data.requestId}`)
+        const fullMsg = details.length ? `${data.message || 'Unable to run the manual scan.'} (${details.join(' | ')})` : (data.message || 'Unable to run the manual scan.')
+        throw new Error(fullMsg)
+      }
+
+      setDashboard(data.dashboard)
+      setLatestBrief(data.dashboard.latestBrief || null)
+      setStatus(`${data.message} Retrieved ${data.chunkCount || 0} RAG chunks for this snapshot.`)
+    } catch (scanError) {
+      setError(scanError.message)
+    } finally {
+      setTriggeringScan(false)
+    }
   }
 
   const userInitial = profile?.name?.trim()?.charAt(0)?.toUpperCase() || 'C'
   const briefDateLabel = getBriefDateLabel()
-  const hasSavedLinks = savedLinks.length > 0
+  const monitoredLinkHost = useMemo(() => {
+    if (!dashboard?.monitoredLink) {
+      return ''
+    }
+
+    try {
+      return new URL(dashboard.monitoredLink).hostname.replace(/^www\./, '')
+    } catch {
+      return dashboard.monitoredLink
+    }
+  }, [dashboard?.monitoredLink])
+  const hasMonitoring = Boolean(dashboard?.monitoredLink)
 
   if (token && !profile && !error) {
     return (
@@ -568,10 +679,7 @@ function App() {
         <div className="page-glow page-glow-bottom"></div>
         <section className="brief-page brief-page-loading">
           <header className="brief-topbar">
-            <div className="brief-brand-lockup">
-              <div className="brand-mark"></div>
-              <span>ChronoBrief</span>
-            </div>
+            <Brand />
           </header>
           <div className="brief-loading-copy">{status || 'Loading today’s brief...'}</div>
         </section>
@@ -587,10 +695,7 @@ function App() {
 
         <section className="brief-page">
           <header className="brief-topbar">
-            <div className="brief-brand-lockup">
-              <div className="brand-mark"></div>
-              <span>ChronoBrief</span>
-            </div>
+            <Brand />
 
             <div className="brief-profile-shell" ref={profileMenuRef}>
               <button
@@ -621,7 +726,7 @@ function App() {
                       setIsBriefSettingsOpen(true)
                     }}
                   >
-                    Add saved links
+                    Manage monitored page
                   </button>
                   <button
                     type="button"
@@ -631,7 +736,7 @@ function App() {
                       setIsBriefSettingsOpen(true)
                     }}
                   >
-                    Brief settings
+                    Delivery details
                   </button>
                   <button type="button" className="brief-menu-item" onClick={handleLogout}>
                     Sign out
@@ -643,16 +748,72 @@ function App() {
 
           <article className="brief-reader">
             <header className="brief-reader-header">
-              <span className="section-kicker brief-kicker">{todaysBrief.edition}</span>
-              <h1 className="brief-title">{todaysBrief.title}</h1>
+              <div className="brief-hero-copy">
+                <span className="section-kicker brief-kicker">
+                  {hasMonitoring ? 'Monitored webpage brief' : todaysBrief.edition}
+                </span>
+                <h1 className="brief-title">
+                  {hasMonitoring ? 'Your page changes, without the noise.' : todaysBrief.title}
+                </h1>
+                <p className="brief-hero-description">
+                  {hasMonitoring
+                    ? 'RADAR revisits the same page every 24 hours, extracts the meaningful changes, and turns them into a clean daily update.'
+                    : 'Add one page to start daily monitoring and receive a polished change brief in your inbox.'}
+                </p>
+              </div>
+
+              <aside className="brief-hero-panel">
+                <div className="brief-hero-chip-row">
+                  <span className="brief-status-chip">{hasMonitoring ? 'Active monitoring' : 'Waiting for a page'}</span>
+                  {dashboard?.retrievalMode ? (
+                    <span className="brief-status-chip brief-status-chip-muted">
+                      {dashboard.retrievalMode === 'semantic-embedding' ? 'Semantic RAG' : 'Fallback RAG'}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="brief-hero-metrics">
+                  <div className="brief-metric-card">
+                    <span>Tracking</span>
+                    <strong>{monitoredLinkHost || 'No page selected'}</strong>
+                  </div>
+                  <div className="brief-metric-card">
+                    <span>Next summary</span>
+                    <strong>{hasMonitoring ? getEtaLabel(dashboard?.etaHours) : 'After first save'}</strong>
+                  </div>
+                  <div className="brief-metric-card">
+                    <span>Next scan</span>
+                    <strong>{formatDateTime(dashboard?.nextRunAt)}</strong>
+                  </div>
+                  <div className="brief-metric-card">
+                    <span>Email delivery</span>
+                    <strong>{profile.email}</strong>
+                  </div>
+                </div>
+              </aside>
             </header>
 
             <section className="brief-editor-shell" aria-label="Today&apos;s brief editor">
               <div className="brief-editor-topbar">
-                <span>{briefDateLabel}</span>
-                <button type="button" className="brief-inline-action" onClick={() => setIsBriefSettingsOpen(true)}>
-                  Settings
-                </button>
+                <div className="brief-topbar-copy">
+                  <span>{briefDateLabel}</span>
+                  <p>{hasMonitoring ? status : 'Save one webpage to generate your first monitored brief.'}</p>
+                </div>
+                <div className="brief-topbar-actions">
+                  {hasMonitoring ? (
+                    <button
+                      type="button"
+                      className="brief-inline-action"
+                      onClick={handleTriggerScan}
+                      disabled={triggeringScan}
+                    >
+                      {triggeringScan ? 'Scanning...' : 'Run Test Scan'}
+                    </button>
+                  ) : null}
+                  <button type="button" className="brief-inline-action" onClick={() => setIsBriefSettingsOpen(true)}>
+                    Settings
+                  </button>
+                </div>
               </div>
 
               <div className="brief-editor" role="document" tabIndex={0}>
@@ -663,13 +824,17 @@ function App() {
                 ) : (
                   <div className="brief-empty-state" style={{ padding: '2rem 0', textAlign: 'center' }}>
                     <h2 style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>No brief available yet.</h2>
-                    <p>Add some links in Settings and wait for your first generation to run.</p>
+                    <p>Add one webpage in Settings and your first summary will be prepared right away.</p>
                   </div>
                 )}
               </div>
             </section>
 
-            <p className="brief-footer-note">Open the profile menu anytime to manage links, delivery time, or sign out.</p>
+            <p className="brief-footer-note">
+              {dashboard?.monitoredLink
+                ? `We will scan ${monitoredLinkHost || 'your webpage'} again ${getEtaLabel(dashboard?.etaHours)} and send the update to ${profile.email}.`
+                : 'Open the profile menu anytime to add your webpage and start daily monitoring.'}
+            </p>
           </article>
         </section>
 
@@ -679,7 +844,7 @@ function App() {
               <div className="brief-settings-header">
                 <div>
                   <p className="section-kicker brief-kicker">Brief settings</p>
-                  <h2 className="brief-settings-title">Manage saved links and your delivery time.</h2>
+                  <h2 className="brief-settings-title">Manage your monitored page and delivery flow.</h2>
                 </div>
                 <button
                   type="button"
@@ -693,7 +858,7 @@ function App() {
 
               <form className="brief-settings-form" onSubmit={handleAddLink}>
                 <label className="brief-field">
-                  <span>Add a link</span>
+                  <span>Monitored webpage</span>
                   <div className="brief-link-input-row">
                     <input
                       type="url"
@@ -701,38 +866,45 @@ function App() {
                       value={newLink}
                       onChange={(event) => setNewLink(event.target.value)}
                     />
-                    <button type="submit" className="brief-submit-button">
-                      Save
+                    <button type="submit" className="brief-submit-button" disabled={saving}>
+                      {saving ? 'Saving...' : dashboard?.monitoredLink ? 'Update' : 'Save'}
                     </button>
                   </div>
                 </label>
 
                 <label className="brief-field">
-                  <span>Email time</span>
-                  <input
-                    type="time"
-                    value={briefDeliveryTime}
-                    onChange={(event) => setBriefDeliveryTime(event.target.value)}
-                  />
+                  <span>Delivery schedule</span>
+                  <div className="brief-settings-note">
+                    Summary ready in {dashboard?.monitoredLink ? getEtaLabel(dashboard?.etaHours) : 'about 24 hours'}.
+                    We re-check the same page every 24 hours and email {profile.email}.
+                  </div>
                 </label>
               </form>
 
               <div className="brief-settings-links">
-                <p className="brief-section-eyebrow">Current links</p>
-                {hasSavedLinks ? (
+                <p className="brief-section-eyebrow">Current monitoring</p>
+                {dashboard?.monitoredLink ? (
                   <div className="brief-settings-link-list">
-                    {savedLinks.map((link) => (
-                      <div key={link} className="brief-settings-link-item">
-                        <span>{link}</span>
-                        <button type="button" onClick={() => handleRemoveLink(link)}>
-                          Remove
-                        </button>
-                      </div>
-                    ))}
+                    <div className="brief-settings-link-item">
+                      <span>{dashboard.monitoredLink}</span>
+                      <button type="button" onClick={handleRemoveLink}>
+                        Remove
+                      </button>
+                    </div>
+                    <div className="brief-settings-link-item brief-settings-link-item-meta">
+                      <span>Next scan: {formatDateTime(dashboard.nextRunAt)}</span>
+                      <button type="button" onClick={handleTriggerScan} disabled={triggeringScan}>
+                        {triggeringScan ? 'Scanning...' : 'Run test scan'}
+                      </button>
+                    </div>
+                    <div className="brief-settings-link-item brief-settings-link-item-meta">
+                      <span>RAG mode: {dashboard.retrievalMode === 'semantic-embedding' ? 'Semantic embeddings' : 'Hashed fallback'}</span>
+                    </div>
                   </div>
                 ) : (
-                  <p className="brief-empty-state">Nothing added yet, add your links and get a brief.</p>
+                  <p className="brief-empty-state">Nothing added yet. Save one webpage and we will monitor it for changes.</p>
                 )}
+                {error ? <p className="brief-empty-state">{error}</p> : null}
               </div>
             </div>
           </div>
@@ -750,15 +922,12 @@ function App() {
         <section className="hero-section">
           <div className="hero-stage">
             <header className="topbar">
-              <div className="brand-lockup">
-                <div className="brand-mark"></div>
-                <span>ChronoBrief</span>
-              </div>
+              <Brand />
 
               <nav className="topnav">
                 <a href="#features">Features</a>
                 <a href="#workflow">Workflow</a>
-                <a href="#pricing">Pricing</a>
+                <a href="#pricing">Use cases</a>
                 <a href="#faq">FAQ</a>
               </nav>
 
@@ -778,7 +947,7 @@ function App() {
             <div className="spline-shell">
               <spline-viewer
                 class="spline-viewer"
-                url="https://prod.spline.design/YjHejSlJsWlgZ3vm/scene.splinecode"
+                url="/radar.splinecode"
               ></spline-viewer>
               <div className="spline-fade"></div>
             </div>
@@ -806,16 +975,16 @@ function App() {
             <div className="hero-visual">
               <div className="hero-grid"></div>
               <article className="floating-card floating-card-left">
-                <span className="floating-label">Monitored links</span>
-                <strong>Sources synced for daily scan</strong>
+                <span className="floating-label">Watching</span>
+                <strong>Engineering careers page</strong>
               </article>
               <article className="floating-card floating-card-center">
-                <span className="floating-label">Morning brief</span>
-                <strong>Condensed updates, ready before work</strong>
+                <span className="floating-label">New opening</span>
+                <strong>Software Engineering Intern</strong>
               </article>
               <article className="floating-card floating-card-right">
-                <span className="floating-label">Premium mode</span>
-                <strong>More updates across more links per day</strong>
+                <span className="floating-label">Rule matched</span>
+                <strong>Bengaluru, India</strong>
               </article>
               <div className="orb orb-one"></div>
               <div className="orb orb-two"></div>
@@ -826,11 +995,11 @@ function App() {
         <section id="features" className="content-section">
           <div className="section-heading split-heading">
             <div>
-              <p className="section-kicker">Why ChronoBrief</p>
+              <p className="section-kicker">Why RADAR</p>
               <h2 className="workflow-headline">
-                Start the day with signal,
+                You set the rule.
                 <br />
-                not tab overload.
+                RADAR checks the page.
               </h2>
             </div>
           </div>
@@ -865,7 +1034,7 @@ function App() {
             <div className="workflow-copy-column">
               <div className="section-heading">
                 <p className="section-kicker">Workflow</p>
-                <h2 className="workflow-headline">Simple on the surface, powerful in the background.</h2>
+                <h2 className="workflow-headline">How a page change becomes an alert.</h2>
               </div>
 
               <div className="workflow-detail-panel">
@@ -890,12 +1059,12 @@ function App() {
               </div>
             </div>
 
-            <div className="terminal-shell" aria-label="ChronoBrief workflow activity">
+            <div className="terminal-shell" aria-label="RADAR workflow activity">
               <div className="terminal-topbar">
                 <span className="terminal-dot terminal-dot-red"></span>
                 <span className="terminal-dot terminal-dot-yellow"></span>
                 <span className="terminal-dot terminal-dot-green"></span>
-                <span className="terminal-title">chronobrief-agent</span>
+                <span className="terminal-title">radar-agent</span>
               </div>
 
               <div className="terminal-body">
@@ -916,11 +1085,11 @@ function App() {
 
         <section id="pricing" className="content-section">
           <div className="section-heading pricing-heading-wrap">
-            <p className="section-kicker">Pricing</p>
+            <p className="section-kicker">Use cases</p>
             <h2 className="workflow-headline pricing-headline">
-              Choose the brief that
+              One monitor for each
               <br />
-              matches your pace.
+              change you care about.
             </h2>
           </div>
 
@@ -959,7 +1128,7 @@ function App() {
         <section id="faq" className="content-section faq-section">
           <div className="faq-copy-column">
             <p className="section-kicker">Questions</p>
-            <h2 className="workflow-headline faq-headline">Ask ChronoBrief what happens after you save the links.</h2>
+            <h2 className="workflow-headline faq-headline">How does RADAR decide when to alert you?</h2>
           </div>
 
           <div className="faq-console">
@@ -969,14 +1138,14 @@ function App() {
                 <span className="terminal-dot terminal-dot-yellow"></span>
                 <span className="terminal-dot terminal-dot-green"></span>
               </div>
-              <span className="faq-console-title">ChronoBrief chat</span>
-              <span className="faq-console-status">Agent online</span>
+              <span className="faq-console-title">RADAR chat</span>
+              <span className="faq-console-status">Quick answers</span>
             </div>
 
             <div className="faq-chat-thread">
               <article className="faq-message faq-message-agent">
-                <span className="faq-message-label">ChronoBrief</span>
-                <p>Pick a prompt below and I&apos;ll show you how the daily brief works.</p>
+                <span className="faq-message-label">RADAR</span>
+                <p>Pick a question to learn how monitoring works.</p>
               </article>
 
               <article className="faq-message faq-message-user">
@@ -985,7 +1154,7 @@ function App() {
               </article>
 
               <article className="faq-message faq-message-agent faq-message-answer">
-                <span className="faq-message-label">ChronoBrief</span>
+                <span className="faq-message-label">RADAR</span>
                 <p>
                   {typedFaqAnswer}
                   {typedFaqAnswer.length < faqs[activeFaqIndex].answer.length ? (
@@ -1012,16 +1181,16 @@ function App() {
 
         <section className="cta-banner">
           <div>
-            <p className="section-kicker">Start your routine</p>
+            <p className="section-kicker">Create your first monitor</p>
             <h2 className="workflow-headline cta-headline">
-              Daily updates when you need them.
+              What should RADAR watch for you?
             </h2>
           </div>
           {isLoggedIn ? (
             <div className="cta-loggedin">You are logged in and on the dashboard.</div>
           ) : (
             <button type="button" className="primary-button" onClick={handleLogin}>
-              Continue with Google
+              Get started
             </button>
           )}
         </section>
