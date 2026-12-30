@@ -5,6 +5,32 @@
     <link rel="icon" type="image/svg+xml" href="/radar.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RADAR</title>
+    <style>
+      /* Paint the dashboard frame before the workspace bundle and auth resolve. */
+      .radar-boot #root:empty, .bootFrame {
+        --rail: 280px;
+        --bar: 48px;
+        height: 100dvh;
+        background:
+          linear-gradient(#09090b 0 var(--bar), #202022 var(--bar) calc(var(--bar) + 1px), transparent 0),
+          linear-gradient(to right, #0c0c0e var(--rail), #202022 var(--rail) calc(var(--rail) + 1px), #09090b 0);
+      }
+      @media (min-width: 1280px) {
+        .radar-boot #root:empty, .bootFrame { --rail: 320px; }
+      }
+      @media (max-width: 930px) {
+        .radar-boot #root:empty, .bootFrame { --bar: 74px; }
+      }
+      @media (max-width: 760px) {
+        .radar-boot #root:empty, .bootFrame { --rail: -1px; }
+      }
+      html.radar-boot { background: #09090b; }
+    </style>
+    <script>
+      if (/^\/(dashboard|brief)\/?$/.test(location.pathname)) {
+        document.documentElement.classList.add('radar-boot')
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

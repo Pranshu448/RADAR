@@ -1,29 +1,38 @@
+import './Scope.css'
+import { motion, useReducedMotion } from 'framer-motion'
+
+const nodes = [
+  { x: 143, y: 182 },
+  { x: 295, y: 115, alert: true },
+  { x: 344, y: 281 },
+  { x: 190, y: 360 },
+]
+
 export default function Scope() {
+  const reduced = useReducedMotion()
   return (
-    <svg className="scope" viewBox="0 0 480 480" aria-hidden="true">
-      <defs>
-        <radialGradient id="halo">
-          <stop stopColor="#9672ff" stopOpacity=".32" />
-          <stop offset="1" stopColor="#744cf2" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="sweep" x1="1" y1="0" x2=".28" y2=".9">
-          <stop stopColor="#c8b1ff" stopOpacity=".8" />
-          <stop offset="1" stopColor="#764af3" stopOpacity="0" />
-        </linearGradient>
-        <filter id="shine">
-          <feGaussianBlur stdDeviation="6" />
-        </filter>
-      </defs>
-      <circle cx="240" cy="240" r="240" fill="url(#halo)" />
-      <g stroke="#b8a4ff" fill="none">
+    <motion.div
+      className="scope"
+      aria-hidden="true"
+      initial={reduced ? false : { opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+    >
+      <svg viewBox="0 0 480 480" fill="none" stroke="rgba(165,200,255,.09)">
         {[40, 80, 120, 160, 200].map((r) => (
-          <circle key={r} cx="240" cy="240" r={r} opacity=".23" />
+          <circle
+            key={r}
+            cx="240"
+            cy="240"
+            r={r}
+            vectorEffect="non-scaling-stroke"
+          />
         ))}
         {Array.from({ length: 12 }, (_, i) => (
           <path
             key={i}
-            d="M240 240V36"
-            opacity=".14"
+            d="M240 240V40"
+            vectorEffect="non-scaling-stroke"
             transform={'rotate(' + i * 30 + ' 240 240)'}
           />
         ))}
@@ -31,43 +40,36 @@ export default function Scope() {
           cx="240"
           cy="240"
           r="209"
+          stroke="rgba(196,181,253,.18)"
           strokeDasharray="1 6.295"
           strokeWidth="7"
-          opacity=".45"
         />
         <circle
           cx="240"
           cy="240"
           r="217"
+          stroke="rgba(255,255,255,.32)"
           strokeDasharray="2 54.81"
           strokeWidth="12"
-          opacity=".7"
         />
-      </g>
-      <g className="sweep">
-        <path d="M240 240L127 75A200 200 0 0 1 399 119Z" fill="url(#sweep)" />
-        <path d="M240 240L399 119" stroke="#ddd0ff" strokeWidth="2" />
-      </g>
-      {[
-        [240, 240],
-        [143, 182],
-        [295, 115],
-        [344, 281],
-        [190, 360],
-      ].map(([x, y], i) => (
-        <g key={x} fill={i === 2 ? '#6dfadd' : '#c6a9ff'}>
-          <circle cx={x} cy={y} r="11" filter="url(#shine)" />
-          <circle cx={x} cy={y} r="5" />
-          <circle
-            cx={x}
-            cy={y}
-            r="12"
-            fill="none"
-            stroke="currentColor"
-            opacity=".35"
+      </svg>
+      <div className="sweep" />
+      {nodes.map(({ x, y, alert }) => {
+        // Clockwise from twelve o'clock. Start each ping in its previous cycle.
+        const turns = Math.atan2(x - 240, 240 - y) / (2 * Math.PI)
+        return (
+          <span
+            key={x}
+            className={alert ? 'blip alertNode' : 'blip'}
+            style={{
+              left: (x / 480) * 100 + '%',
+              top: (y / 480) * 100 + '%',
+              '--phase': turns > 0 ? turns - 1 : turns,
+            }}
           />
-        </g>
-      ))}
-    </svg>
+        )
+      })}
+      <span className="hub" />
+    </motion.div>
   )
 }

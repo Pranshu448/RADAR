@@ -1,12 +1,18 @@
 import Brand from '../Brand.jsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useId, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Globe,
+  Tag,
+  KeyRound,
+  Mail,
+  Webhook,
+  LockKeyhole,
   Radar,
   ArrowRight,
   ArrowLeft,
   LogOut,
   Plus,
-  RefreshCw,
   Search,
   Copy,
   PanelLeft,
@@ -30,12 +36,20 @@ import {
 } from 'lucide-react'
 import { api, stream, supabase } from './api'
 import Scope from './Scope'
+import { SyncButton } from './Sync'
 import { ChangeReport, RawDiff } from './ChangeReport'
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
+import {
+  useIsPresent,
+  useReducedMotion,
+  AnimatePresence,
+  motion,
+  MotionConfig,
+} from 'framer-motion'
 import { Fold, Grid, RunButton } from './Motion'
 import '@fontsource-variable/jetbrains-mono'
 import './workspace.css'
 import './dashboard.css'
+import './monitorEditor.css'
 
 const glide = { type: 'spring', stiffness: 500, damping: 35 }
 
@@ -75,6 +89,7 @@ function ErrorNote({ message }) {
   ) : null
 }
 function Login() {
+  const reduced = useReducedMotion()
   const [signup, setSignup] = useState(false),
     [error, setError] = useState(''),
     [message, setMessage] = useState(''),
@@ -143,15 +158,21 @@ function Login() {
           <h1>
             Catch the changes
             <br />
-            that <em>matter.</em>
+            <em>that matter.</em>
           </h1>
         </div>
       </section>
       <section className="entry">
-        <a href="/" className="back">
-          <ArrowLeft /> Back home
+        <a href="/" className="back nav-pill">
+          <ArrowLeft size={13} aria-hidden="true" /> Back home
         </a>
-        <form key={signup ? 'signup' : 'login'} onSubmit={submit}>
+        <motion.form
+          key={signup ? 'signup' : 'login'}
+          onSubmit={submit}
+          initial={reduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
+        >
           <span className="mark">
             <Radar />
           </span>
@@ -266,13 +287,189 @@ function Login() {
               </p>
             </>
           )}
-        </form>
+        </motion.form>
       </section>
     </div>
   )
 }
 
-function AIFields({ item, fallback = false }) {
+const panelSpring = { type: 'spring', stiffness: 420, damping: 32 }
+
+function Segment({ id, label, choices, value, onChange, ready }) {
+  return (
+    <div className="segments grid grid-cols-2" role="group" aria-label={label}>
+      {choices.map(([key, text], index) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          aria-description={
+            ready && (ready[index] ? 'Configured' : 'Incomplete')
+          }
+          onClick={() => onChange(key)}
+        >
+          {value === key && (
+            <motion.span
+              layoutId={id}
+              className="segmentPill"
+              transition={panelSpring}
+            />
+          )}
+          <span className="relative flex items-center gap-2">
+            {text}
+            {ready && (
+              <i
+                className={ready[index] ? 'configured' : ''}
+                aria-hidden="true"
+              />
+            )}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Field({ label, icon: Icon, secret = false, ...props }) {
+  const [visible, setVisible] = useState(false)
+  const id = useId()
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id}>{label}</label>
+      <div className={'control ' + (Icon ? 'withIcon' : '')}>
+        {Icon && <Icon aria-hidden="true" />}
+        <input
+          id={id}
+          {...props}
+          type={secret ? (visible ? 'text' : 'password') : props.type}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        {secret && (
+          <button
+            type="button"
+            className="reveal"
+            aria-label={(visible ? 'Hide ' : 'Show ') + label.toLowerCase()}
+            onClick={() => setVisible(!visible)}
+          >
+            <AnimatePresence initial={false} mode="wait">
+              <motion.span
+                className="flex"
+                key={String(visible)}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.08 }}
+              >
+                {visible ? <EyeOff /> : <Eye />}
+              </motion.span>
+            </AnimatePresence>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TargetFields({ item }) {
+  const [interval, setIntervalValue] = useState(
+    String(item?.interval_mins ?? 60),
+  )
+  const [mode, setMode] = useState(item?.fetch_mode ?? 'http')
+  const [length, setLength] = useState(item?.watch_condition?.length ?? 0)
+  return (
+    <section className="editorGroup grid gap-3">
+      <div className="targetPair grid gap-3">
+        <Field
+          icon={Tag}
+          label="Name"
+          required
+          name="name"
+          maxLength={200}
+          defaultValue={item?.name}
+          placeholder="Engineering jobs"
+        />
+        <Field
+          icon={Globe}
+          label="Page URL"
+          type="url"
+          name="url"
+          required
+          disabled={!!item}
+          defaultValue={item?.url}
+          placeholder="https://example.com/careers"
+        />
+      </div>
+      <label>
+        Alert me when
+        <span className="prompt block">
+          <textarea
+            name="watch_condition"
+            required
+            maxLength={4000}
+            defaultValue={item?.watch_condition}
+            onChange={(e) => setLength(e.target.value.length)}
+            placeholder="A new engineering internship opens in Bengaluru. Include the role and application deadline."
+          />
+          <span className="flex items-center justify-between gap-2">
+            <span>Describe the change that should trigger an alert.</span>
+            <span>{length}/4000</span>
+          </span>
+        </span>
+      </label>
+      <div className="schedulePair grid gap-3">
+        <div>
+          <label htmlFor="monitorInterval">Interval (minutes)</label>
+          <div className="presets flex items-center gap-1">
+            <input
+              id="monitorInterval"
+              name="interval_mins"
+              type="number"
+              required
+              min="15"
+              max="525600"
+              value={interval}
+              onChange={(e) => setIntervalValue(e.target.value)}
+            />
+            {[15, 30, 60].map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-pressed={interval === String(n)}
+                onClick={() => setIntervalValue(String(n))}
+              >
+                {n}m
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="fieldLabel">Page type</span>
+          <input type="hidden" name="fetch_mode" value={mode} />
+          <Segment
+            id="pageType"
+            label="Page type"
+            choices={[
+              ['http', 'Standard HTML'],
+              ['js_render', 'JS rendered'],
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+        </div>
+      </div>
+      {mode === 'js_render' && (
+        <p className="helper">
+          RADAR sends this URL to Jina Reader to load JavaScript content.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function AIFields({ item, fallback = false, active, mark }) {
   const prefix = fallback ? 'fallback_' : ''
   const saved = item?.[prefix + 'provider']
   const [provider, setProvider] = useState(
@@ -280,51 +477,188 @@ function AIFields({ item, fallback = false }) {
   )
   const keepKey = provider === saved
   return (
-    <fieldset className="monitorAI">
-      <legend>{fallback ? 'Fallback model' : 'Primary model'}</legend>
-      <div className="pair">
+    <fieldset
+      className="modelFields"
+      hidden={!active}
+      data-model={fallback ? 'fallback' : 'primary'}
+      onInput={(e) => {
+        const controls = e.currentTarget.elements
+        const key = controls.namedItem(prefix + 'api_key')
+        const model = controls.namedItem(prefix + 'model_name')
+        mark(
+          Boolean(
+            model.value.trim() &&
+            (key.value.trim().length >= 10 || (keepKey && !key.value)),
+          ),
+        )
+      }}
+    >
+      <legend className="sr-only">
+        {fallback ? 'Fallback model' : 'Primary model'}
+      </legend>
+      <div className="modelPair grid gap-3">
         <label>
           Provider
-          <select
-            name={prefix + 'provider'}
-            value={provider}
-            onChange={(e) => setProvider(e.target.value)}
-          >
-            <option value="gemini">Google Gemini</option>
-            <option value="groq">Groq</option>
-          </select>
+          <span className="provider block relative">
+            <select
+              name={prefix + 'provider'}
+              value={provider}
+              onChange={(e) => {
+                setProvider(e.target.value)
+                mark(
+                  e.target.value === saved && !!item?.[prefix + 'model_name'],
+                )
+              }}
+            >
+              <option value="gemini">Google Gemini</option>
+              <option value="groq">Groq</option>
+            </select>
+            <ChevronDown />
+          </span>
         </label>
-        <label>
-          Model ID
-          <input
-            key={provider}
-            required
-            name={prefix + 'model_name'}
-            maxLength={120}
-            spellCheck={false}
-            autoComplete="off"
-            defaultValue={keepKey ? item[prefix + 'model_name'] : ''}
-            placeholder="Enter model ID"
-          />
-        </label>
-      </div>
-      <label>
-        {keepKey ? 'Replace API key (optional)' : 'API key'}
-        <input
-          key={provider}
-          type="password"
-          required={!keepKey}
-          name={prefix + 'api_key'}
-          minLength={10}
-          maxLength={512}
-          autoComplete="new-password"
-          spellCheck={false}
-          placeholder={
-            keepKey ? 'Leave blank to keep the saved key' : 'Paste your API key'
-          }
+        <Field
+          key={'model' + provider}
+          label="Model ID"
+          required
+          name={prefix + 'model_name'}
+          maxLength={120}
+          defaultValue={keepKey ? item[prefix + 'model_name'] : ''}
+          placeholder="Enter model ID"
         />
-      </label>
+      </div>
+      <Field
+        key={'key' + provider}
+        label={keepKey ? 'Replace API key (optional)' : 'API key'}
+        icon={KeyRound}
+        secret
+        required={!keepKey}
+        name={prefix + 'api_key'}
+        minLength={10}
+        maxLength={512}
+        placeholder={
+          keepKey ? 'Leave blank to keep the saved key' : 'Paste your API key'
+        }
+      />
     </fieldset>
+  )
+}
+
+function Notifications({ item, replace, setReplace, open, setOpen }) {
+  const saved = Object.keys(item?.notify_channels || {})
+  const [count, setCount] = useState(0)
+  const total = replace ? count : saved.length
+  const channels = useRef(null)
+  const reduced = useReducedMotion()
+  return (
+    <section className="editorGroup channels">
+      <button
+        type="button"
+        className="channelToggle"
+        aria-expanded={open}
+        aria-controls="channels"
+        onClick={() => setOpen(!open)}
+      >
+        <Bell />
+        Notifications<span>{total ? total + ' configured' : 'Optional'}</span>
+        <ChevronDown className="arrow ml-auto" />
+      </button>
+      <motion.div
+        id="channels"
+        ref={channels}
+        onAnimationComplete={() => {
+          if (!open || !channels.current) return
+          const panel = channels.current
+          const target = panel.querySelector(':focus') || panel.parentElement
+          target.scrollIntoView({
+            block: 'nearest',
+            behavior: reduced ? 'instant' : 'smooth',
+          })
+        }}
+        className="overflow-hidden"
+        inert={!open}
+        initial={false}
+        animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
+        transition={{ duration: reduced ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        <div
+          className="grid gap-3 pt-3"
+          onInput={(e) => {
+            const { email, discord, webhook, secret } = e.target.form.elements
+            setCount(
+              [
+                email,
+                discord,
+                secret?.value && secret.validity.valid && webhook,
+              ].filter((input) => input?.value && input.validity.valid).length,
+            )
+          }}
+        >
+          <p className="helper">Alerts are always saved in RADAR.</p>
+          {saved.length > 0 && (
+            <label className="replace">
+              <input
+                type="checkbox"
+                checked={replace}
+                onChange={() => {
+                  setCount(0)
+                  setReplace(!replace)
+                }}
+              />{' '}
+              Replace all saved channels (
+              {saved
+                .map(
+                  (k) =>
+                    ({
+                      email: 'Email',
+                      discord_webhook: 'Discord',
+                      webhook: 'Custom webhook',
+                    })[k] || k,
+                )
+                .join(', ')}
+              )
+            </label>
+          )}
+          {replace && (
+            <>
+              <Field
+                icon={Mail}
+                label="Email"
+                type="email"
+                name="email"
+                placeholder="you@example.com"
+              />
+              <Field
+                icon={MessageSquareText}
+                label="Discord webhook"
+                type="url"
+                name="discord"
+                pattern="https://.*"
+                placeholder="https://discord.com/api/webhooks/…"
+              />
+              <Field
+                icon={Webhook}
+                label="Custom webhook"
+                type="url"
+                name="webhook"
+                pattern="https://.*"
+                placeholder="https://example.com/radar-alerts"
+              />
+              <Field
+                icon={KeyRound}
+                label="Signing secret"
+                secret
+                name="secret"
+                minLength={16}
+                placeholder="At least 16 characters"
+              />
+              <p className="helper">
+                Use the signing secret to verify alerts at your custom webhook.
+              </p>
+            </>
+          )}
+        </div>
+      </motion.div>
+    </section>
   )
 }
 
@@ -335,6 +669,15 @@ function Editor({ item, close, onSave }) {
     [replace, setReplace] = useState(
       !item || !Object.keys(item.notify_channels).length,
     )
+  const [tab, setTab] = useState('primary')
+  const [ready, setReady] = useState(() =>
+    ['', 'fallback_'].map((prefix) =>
+      Boolean(item?.[prefix + 'provider'] && item?.[prefix + 'model_name']),
+    ),
+  )
+  const [open, setOpen] = useState(false)
+  const present = useIsPresent()
+  const reduced = useReducedMotion()
   useEffect(() => {
     const el = dialog.current
     el.showModal()
@@ -352,6 +695,7 @@ function Editor({ item, close, onSave }) {
     }
     if (replace) {
       if (Boolean(webhook) !== Boolean(secret)) {
+        setOpen(true)
         setError('Enter both the webhook URL and its signing secret.')
         return
       }
@@ -371,132 +715,133 @@ function Editor({ item, close, onSave }) {
       setBusy(false)
     }
   }
+  function mark(index, value) {
+    setReady((prev) => prev.map((v, i) => (i === index ? value : v)))
+  }
+  // Reveal the first invalid control before the browser focuses it.
+  function revealInvalid(e) {
+    const field = e.target
+    if (
+      e.currentTarget.querySelector(
+        'input:invalid, textarea:invalid, select:invalid',
+      ) !== field
+    ) {
+      e.preventDefault()
+      return
+    }
+    const model = field.closest('[data-model]')?.dataset.model
+    if (model && model !== tab) flushSync(() => setTab(model))
+    if (field.closest('#channels') && !open) flushSync(() => setOpen(true))
+  }
   return (
-    <dialog
+    <motion.dialog
       ref={dialog}
+      className="monitorEditor"
+      data-closing={!present}
+      aria-labelledby="monitorTitle"
       onCancel={(e) => {
         e.preventDefault()
         if (!busy) close()
       }}
-      aria-label="Monitor settings"
+      initial={reduced ? false : { opacity: 0, scale: 0.97, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{
+        opacity: 0,
+        scale: reduced ? 1 : 0.98,
+        y: reduced ? 0 : 8,
+        transition: { duration: reduced ? 0 : 0.15 },
+      }}
+      transition={{ ...panelSpring, opacity: { duration: 0.15 } }}
     >
-      <form onSubmit={save}>
-        <div className="row">
-          <h2>{item ? 'Edit monitor' : 'New monitor'}</h2>
+      <form
+        className="flex min-h-0 flex-col"
+        onSubmit={save}
+        autoComplete="off"
+        onInvalidCapture={revealInvalid}
+      >
+        <div className="editorHead flex shrink-0 items-start justify-between gap-3">
+          <div>
+            <h2 id="monitorTitle">{item ? 'Edit monitor' : 'New monitor'}</h2>
+            <p>
+              {item
+                ? 'Update how RADAR checks this page and sends alerts.'
+                : 'Choose a page and tell RADAR which changes matter.'}
+            </p>
+          </div>
           <button
             type="button"
             aria-label="Close"
             disabled={busy}
             onClick={close}
           >
+            <kbd>Esc</kbd>
             <X />
           </button>
         </div>
-        <label>
-          Name
-          <input
-            required
-            name="name"
-            maxLength={200}
-            defaultValue={item?.name}
-            placeholder="Engineering internships"
-          />
-        </label>
-        <label>
-          Page URL
-          <input
-            type="url"
-            name="url"
-            required
-            disabled={!!item}
-            defaultValue={item?.url}
-            placeholder="https://example.com/careers"
-          />
-        </label>
-        <label>
-          Alert me when
-          <textarea
-            name="watch_condition"
-            required
-            maxLength={4000}
-            defaultValue={item?.watch_condition}
-            placeholder="A new software engineering internship opens in India."
-          />
-        </label>
-        <div className="pair">
-          <label>
-            Interval (minutes)
-            <input
-              name="interval_mins"
-              type="number"
-              required
-              min="15"
-              max="525600"
-              defaultValue={item?.interval_mins ?? 60}
+        <div className="editorBody min-h-0 overflow-y-auto">
+          <TargetFields item={item} />
+          <section className="editorGroup grid gap-3">
+            <Segment
+              id="models"
+              label="AI models"
+              choices={[
+                ['primary', 'Primary model'],
+                ['fallback', 'Fallback model'],
+              ]}
+              value={tab}
+              onChange={setTab}
+              ready={ready}
             />
-          </label>
-          <label>
-            Page type
-            <select name="fetch_mode" defaultValue={item?.fetch_mode ?? 'http'}>
-              <option value="http">Standard HTML</option>
-              <option value="js_render">JavaScript via Jina</option>
-            </select>
-          </label>
+            <AIFields
+              item={item}
+              active={tab === 'primary'}
+              mark={(v) => mark(0, v)}
+            />
+            <AIFields
+              item={item}
+              fallback
+              active={tab === 'fallback'}
+              mark={(v) => mark(1, v)}
+            />
+            <p className="helper flex items-start gap-2">
+              <LockKeyhole />
+              Supabase Vault encrypts both keys. If the primary request fails,
+              RADAR tries the fallback. Both use your quota.
+            </p>
+          </section>
+          <Notifications
+            item={item}
+            open={open}
+            setOpen={setOpen}
+            replace={replace}
+            setReplace={setReplace}
+          />
         </div>
-        <AIFields item={item} />
-        <AIFields item={item} fallback />
-        <p className="modelInfo">
-          Keys are encrypted in Supabase Vault. If the primary request fails,
-          RADAR retries with your fallback. Both use your own quota.
-        </p>
-        <details>
-          <summary>
-            Notifications <ChevronDown />
-          </summary>
-          <p>Alerts are always saved in RADAR.</p>
-          {item && Object.keys(item.notify_channels).length > 0 && (
-            <label className="replace">
-              <input
-                type="checkbox"
-                checked={replace}
-                onChange={() => setReplace(!replace)}
-              />
-              Replace all saved channels (
-              {Object.keys(item.notify_channels).join(', ')})
-            </label>
-          )}
-          {replace && (
-            <>
-              <label>
-                Email
-                <input type="email" name="email" />
-              </label>
-              <label>
-                Discord webhook
-                <input type="url" name="discord" pattern="https://.*" />
-              </label>
-              <label>
-                Custom webhook
-                <input type="url" name="webhook" pattern="https://.*" />
-              </label>
-              <label>
-                Signing secret
-                <input
-                  type="password"
-                  name="secret"
-                  minLength={16}
-                  autoComplete="new-password"
-                />
-              </label>
-            </>
-          )}
-        </details>
-        <ErrorNote message={error} />
-        <button className="primary" disabled={busy}>
-          {busy ? 'Saving…' : item ? 'Save changes' : 'Create monitor'}
-        </button>
+        <footer className="shrink-0">
+          <ErrorNote message={error} />
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" disabled={busy} onClick={close}>
+              Cancel
+            </button>
+            <motion.button
+              layout={!reduced}
+              type="submit"
+              className="primary"
+              disabled={busy}
+            >
+              {busy && <LoaderCircle className="spin" />}
+              {busy
+                ? item
+                  ? 'Saving…'
+                  : 'Creating…'
+                : item
+                  ? 'Save changes'
+                  : 'Create monitor'}
+            </motion.button>
+          </div>
+        </footer>
       </form>
-    </dialog>
+    </motion.dialog>
   )
 }
 
@@ -505,7 +850,7 @@ function duration(ms) {
   return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + 's'
 }
 
-function Trace({ events }) {
+function Trace({ events, failed = false }) {
   return (
     <div className="trace">
       {events
@@ -517,7 +862,7 @@ function Trace({ events }) {
           const info = done?.trace?.[0]
           return (
             <div key={step.node}>
-              {info?.status === 'error' ? (
+              {info?.status === 'error' || (failed && !done) ? (
                 <X className="traceError" aria-label="Failed" />
               ) : done ? (
                 <Check />
@@ -537,7 +882,29 @@ function Trace({ events }) {
     </div>
   )
 }
-function TimelineEntry({ record: r, alert, first }) {
+// Keep large lists responsive even when an entire page of history arrives.
+function useReveal() {
+  const reduced = useReducedMotion()
+  return (index) =>
+    reduced
+      ? {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          transition: { duration: 0.15 },
+        }
+      : {
+          initial: { opacity: 0, y: 6, filter: 'blur(4px)' },
+          animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+          transition: {
+            duration: 0.24,
+            delay: Math.min(index, 10) * 0.035,
+            ease: [0.2, 0.8, 0.2, 1],
+          },
+        }
+}
+
+function TimelineEntry({ record: r, alert, index }) {
+  const reveal = useReveal()
   const failed = r.status === 'failed' || r.decision === 'FETCH_FAILED'
   const hit = alert || r.decision === 'TRIGGER'
   const status = failed
@@ -547,13 +914,11 @@ function TimelineEntry({ record: r, alert, first }) {
       : labels[r.decision] || r.status
   return (
     <motion.article
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.23 }}
+      {...reveal(index)}
       className={'event ' + (failed ? 'bad' : hit ? 'hit' : '')}
     >
       <Fold
-        initial={first || alert}
+        initial={index === 0 || alert}
         className="eventHead"
         label={
           <>
@@ -595,7 +960,7 @@ function TimelineEntry({ record: r, alert, first }) {
                 }
               >
                 {r.summary && <p>{r.decision_reason}</p>}
-                <Trace events={r.trace_json || []} />
+                <Trace events={r.trace_json || []} failed={failed} />
               </Fold>
               <RawDiff text={r.diff_text} />
             </>
@@ -606,7 +971,7 @@ function TimelineEntry({ record: r, alert, first }) {
   )
 }
 
-function History({ item, type, version, setCounts }) {
+function History({ item, type, version, setCounts, finishSync }) {
   const [rows, setRows] = useState([]),
     [cursor, setCursor] = useState(null),
     [loading, setLoading] = useState(true),
@@ -628,14 +993,18 @@ function History({ item, type, version, setCounts }) {
           setError('')
           setRows((old) => (next ? [...old, ...page.items] : page.items))
           setCursor(page.next_cursor)
+          if (!next) finishSync(version, true)
         }
       } catch (e) {
-        if (!signal?.aborted) setError(e.message)
+        if (!signal?.aborted) {
+          setError(e.message)
+          if (!next) finishSync(version, false)
+        }
       } finally {
         if (!signal?.aborted) setLoading(false)
       }
     },
-    [item.id, type],
+    [item.id, type, version, finishSync],
   )
   useEffect(() => {
     const c = new AbortController()
@@ -670,7 +1039,7 @@ function History({ item, type, version, setCounts }) {
         <TimelineEntry
           key={r.id}
           record={r}
-          first={i === 0}
+          index={i}
           alert={type === 'alerts'}
         />
       ))}
@@ -743,7 +1112,7 @@ function Ask({ item }) {
     </form>
   )
 }
-function Monitor({ item, update, edit, remove, version, notify }) {
+function Monitor({ item, update, edit, remove, version, notify, finishSync }) {
   const [counts, setCounts] = useState(null)
   const [outcome, setOutcome] = useState('')
   const [starting, setStarting] = useState(false)
@@ -759,6 +1128,9 @@ function Monitor({ item, update, edit, remove, version, notify }) {
     [run, setRun] = useState(item.active_run),
     [interrupted, setInterrupted] = useState(null)
   const id = item.id
+  useEffect(() => {
+    if (tab === 'ask') finishSync(version, true)
+  }, [tab, version, finishSync])
   useEffect(() => {
     if (!run) return
     const c = new AbortController()
@@ -973,6 +1345,7 @@ function Monitor({ item, update, edit, remove, version, notify }) {
         <Ask item={item} />
       ) : (
         <History
+          finishSync={finishSync}
           setCounts={setCounts}
           key={tab}
           type={tab}
@@ -1012,9 +1385,32 @@ function RelativeTime({ value }) {
 
 function Dashboard({ session }) {
   const [filter, setFilter] = useState('All')
-  const [rail, setRail] = useState(false)
+  const [narrow, setNarrow] = useState(
+    () => window.matchMedia('(max-width: 760px)').matches,
+  )
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const rail = narrow ? drawerOpen : sidebarOpen
+  const setRail = narrow ? setDrawerOpen : setSidebarOpen
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)')
+    function resize() {
+      setNarrow(media.matches)
+      setDrawerOpen(false)
+    }
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
   const [toast, setToast] = useState(null)
-  const [refreshing, setRefreshing] = useState(false)
+  const [sync, setSync] = useState('initial')
+  const refreshing = sync === 'initial' || sync === 'manual'
+  const reveal = useReveal()
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    if (sync !== 'success') return
+    const timer = setTimeout(() => setSync('idle'), 1550)
+    return () => clearTimeout(timer)
+  }, [sync])
   const search = useRef(null)
   function notify(message) {
     setToast({ message, id: Date.now() })
@@ -1027,7 +1423,7 @@ function Dashboard({ session }) {
   useEffect(() => {
     function shortcut(e) {
       if (document.querySelector('dialog[open]')) return
-      if (e.key === 'Escape') setRail(false)
+      if (e.key === 'Escape') setDrawerOpen(false)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setRail(true)
@@ -1036,7 +1432,7 @@ function Dashboard({ session }) {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [])
+  }, [setRail])
   const [items, setItems] = useState(null),
     [selected, setSelected] = useState(''),
     [query, setQuery] = useState(''),
@@ -1044,19 +1440,37 @@ function Dashboard({ session }) {
     [error, setError] = useState(''),
     [version, setVersion] = useState(0)
   const request = useRef(0)
-  const refresh = useCallback(async () => {
-    const seq = ++request.current
-    try {
-      const rows = await api()
-      if (seq === request.current) {
-        setItems(rows)
-        setError('')
-        setVersion((v) => v + 1)
-      }
-    } catch (e) {
-      if (seq === request.current) setError(e.message)
-    }
+  // The active history request completes the same refresh as the list.
+  const finishSync = useCallback((seq, ok) => {
+    if (seq !== request.current) return
+    setSync((current) =>
+      current === 'initial' || current === 'manual'
+        ? ok
+          ? 'success'
+          : 'idle'
+        : current,
+    )
   }, [])
+  const refresh = useCallback(
+    async (manual) => {
+      if (manual === true) setSync('manual')
+      const seq = ++request.current
+      try {
+        const rows = await api()
+        if (seq === request.current) {
+          setItems(rows)
+          setError('')
+          setVersion(seq)
+        }
+      } catch (e) {
+        if (seq === request.current) {
+          setError(e.message)
+          finishSync(seq, false)
+        }
+      }
+    },
+    [finishSync],
+  )
   useEffect(() => {
     const timer = window.setTimeout(refresh, 0)
     window.addEventListener('focus', refresh)
@@ -1074,18 +1488,25 @@ function Dashboard({ session }) {
       (m.name + ' ' + m.url).toLowerCase().includes(query.toLowerCase()),
   )
   const item = visible.find((m) => m.id === selected) || visible[0]
+  useEffect(() => {
+    if (items && !item) finishSync(version, true)
+  }, [items, item, version, finishSync])
   const create = () => setEditor({})
   const total = (k) =>
-    items.reduce((a, m) => a + Number(m[k] || 0), 0).toLocaleString()
+    items?.reduce((a, m) => a + Number(m[k] || 0), 0).toLocaleString() ?? '—'
   return (
     <MotionConfig reducedMotion="user">
-      <div className="console flex h-dvh w-full flex-col overflow-hidden bg-[#09090b] text-[#ededef] tabular-nums">
-        <header className="toolbar flex shrink-0 items-center justify-between">
+      <div
+        data-sync={sync}
+        className="console flex h-dvh w-full flex-col overflow-hidden bg-[#09090b] text-[#ededef] tabular-nums"
+      >
+        <header className="toolbar relative flex shrink-0 items-center justify-between">
           <div className="crumb flex items-center gap-3">
             <button
               className="toggleRail"
               aria-label="Toggle monitors"
               aria-expanded={rail}
+              aria-controls="monitor-rail"
               onClick={() => setRail(!rail)}
             >
               <PanelLeft />
@@ -1094,32 +1515,42 @@ function Dashboard({ session }) {
             <span className="path">/</span>
             <span className="path">Workspace</span>
           </div>
-          <div className="metrics mono flex items-center">
-            {items &&
-              [
-                ['Active', items.filter((m) => m.status === 'active').length],
+          <div className="telemetry relative">
+            <div className="metrics mono flex items-center">
+              {[
+                [
+                  'Active',
+                  items?.filter((m) => m.status === 'active').length ?? '—',
+                ],
                 ['Checks', total('checks')],
                 ['Zero-AI Checks', total('skipped')],
                 ['Tokens', total('tokens_used')],
               ].map(([label, value]) => (
                 <span key={label}>
-                  {label}: <b>{value}</b>
+                  {label}:{' '}
+                  <motion.b
+                    key={value}
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduced ? 0.15 : 0.22 }}
+                  >
+                    {value}
+                  </motion.b>
                 </span>
               ))}
+            </div>
+            <div role="status">
+              {sync === 'success' && (
+                <div className="syncNote mono">Synced just now</div>
+              )}
+            </div>
           </div>
           <div className="actions">
-            <button
-              aria-label="Refresh"
-              title="Refresh"
-              disabled={refreshing}
-              onClick={async () => {
-                setRefreshing(true)
-                await refresh()
-                setRefreshing(false)
-              }}
-            >
-              <RefreshCw className={refreshing ? 'spin' : ''} />
-            </button>
+            <SyncButton
+              loading={refreshing}
+              success={sync === 'success'}
+              onClick={() => refresh(true)}
+            />
             <button className="primary" onClick={create}>
               <Plus />
               New monitor
@@ -1140,21 +1571,21 @@ function Dashboard({ session }) {
               <LogOut />
             </button>
           </div>
+          <div className="syncLine" aria-hidden="true" />
         </header>
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1" aria-busy={refreshing}>
           <Grid />
-          {rail && (
+          {narrow && rail && (
             <button
               className="veil"
               aria-label="Close monitors"
-              onClick={() => setRail(false)}
+              onClick={() => setDrawerOpen(false)}
             />
           )}
           <aside
-            className={
-              'flex w-[280px] shrink-0 flex-col xl:w-[320px] ' +
-              (rail ? 'shown' : '')
-            }
+            id="monitor-rail"
+            hidden={!rail}
+            className="flex w-[280px] shrink-0 flex-col xl:w-[320px]"
           >
             <div className="railTools">
               <label className="finder">
@@ -1181,15 +1612,19 @@ function Dashboard({ session }) {
                 ))}
               </div>
             </div>
-            <div className="min-h-0 overflow-y-auto">
-              {visible.map((m) => (
-                <button
+            <div
+              className="syncSurface min-h-0 overflow-y-auto"
+              inert={sync === 'manual'}
+            >
+              {visible.map((m, i) => (
+                <motion.button
+                  {...reveal(i)}
                   className="railItem"
                   key={m.id}
                   aria-pressed={item?.id === m.id}
                   onClick={() => {
                     setSelected(m.id)
-                    setRail(false)
+                    setDrawerOpen(false)
                   }}
                 >
                   {item?.id === m.id && (
@@ -1213,7 +1648,7 @@ function Dashboard({ session }) {
                     </span>
                   </span>
                   <RelativeTime value={m.updated_at || m.created_at} />
-                </button>
+                </motion.button>
               ))}
               {items && !visible.length && (
                 <p className="placeholder">
@@ -1222,56 +1657,66 @@ function Dashboard({ session }) {
               )}
             </div>
           </aside>
-          <main
-            key={item?.id}
-            className="relative min-w-0 flex-1 overflow-y-auto"
-          >
-            <ErrorNote message={error} />
-            {!items && !error && (
-              <p className="placeholder">Loading monitors…</p>
-            )}
-            {items && !items.length && (
-              <section className="empty">
-                <Radar />
-                <h2>What should RADAR watch?</h2>
-                <p>
-                  Choose a page and describe the change you care about. Your
-                  first check saves a baseline for future comparisons.
-                </p>
-                <button className="primary" onClick={create}>
-                  <Plus />
-                  Create your first monitor
-                </button>
-              </section>
-            )}
-            {items?.length > 0 && !item && (
-              <section className="empty">
-                <p>No monitors match your search and filters.</p>
-                <button
-                  onClick={() => {
-                    setFilter('All')
-                    setQuery('')
+          <div className="relative flex min-w-0 flex-1">
+            <main
+              inert={sync === 'manual'}
+              key={item?.id}
+              className="syncSurface relative min-w-0 flex-1 overflow-y-auto"
+            >
+              <ErrorNote message={error} />
+              {!items && !error && (
+                <p className="placeholder">Loading monitors…</p>
+              )}
+              {items && !items.length && (
+                <section className="empty">
+                  <Radar />
+                  <h2>What should RADAR watch?</h2>
+                  <p>
+                    Choose a page and describe the change you care about. Your
+                    first check saves a baseline for future comparisons.
+                  </p>
+                  <button className="primary" onClick={create}>
+                    <Plus />
+                    Create your first monitor
+                  </button>
+                </section>
+              )}
+              {items?.length > 0 && !item && (
+                <section className="empty">
+                  <p>No monitors match your search and filters.</p>
+                  <button
+                    onClick={() => {
+                      setFilter('All')
+                      setQuery('')
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </section>
+              )}
+              {item && (
+                <Monitor
+                  key={item.id}
+                  item={item}
+                  version={version}
+                  finishSync={finishSync}
+                  update={refresh}
+                  notify={notify}
+                  edit={() => setEditor({ item })}
+                  remove={() => {
+                    setSelected('')
+                    refresh()
                   }}
-                >
-                  Clear filters
-                </button>
-              </section>
-            )}
-            {item && (
-              <Monitor
-                key={item.id}
-                item={item}
-                version={version}
-                update={refresh}
-                notify={notify}
-                edit={() => setEditor({ item })}
-                remove={() => {
-                  setSelected('')
-                  refresh()
-                }}
+                />
+              )}
+            </main>
+            {sync === 'manual' && (
+              <div
+                aria-hidden="true"
+                className="syncGlass pointer-events-none absolute inset-0 overflow-hidden"
               />
             )}
-          </main>
+          </div>
         </div>
         <AnimatePresence>
           {toast && (
@@ -1287,21 +1732,23 @@ function Dashboard({ session }) {
             </motion.div>
           )}
         </AnimatePresence>
-        {editor && (
-          <Editor
-            item={editor.item}
-            close={() => setEditor(null)}
-            onSave={(m) => {
-              setEditor(null)
-              notify(editor.item ? 'Monitor updated' : 'Monitor created')
-              setFilter('All')
-              setRail(false)
-              setSelected(m.id)
-              setQuery('')
-              refresh()
-            }}
-          />
-        )}
+        <AnimatePresence>
+          {editor && (
+            <Editor
+              item={editor.item}
+              close={() => setEditor(null)}
+              onSave={(m) => {
+                setEditor(null)
+                notify(editor.item ? 'Monitor updated' : 'Monitor created')
+                setFilter('All')
+                setDrawerOpen(false)
+                setSelected(m.id)
+                setQuery('')
+                refresh()
+              }}
+            />
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   )
@@ -1322,10 +1769,11 @@ export default function Workspace() {
   return (
     <div className="rd">
       {session === undefined ? (
-        <div className="loading">
-          <LoaderCircle className="spin" />
-          Connecting…
-        </div>
+        <div
+          className="bootFrame"
+          aria-label="Connecting to RADAR"
+          aria-busy="true"
+        />
       ) : session ? (
         <Dashboard key={session.user.id} session={session} />
       ) : (

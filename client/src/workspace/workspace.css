@@ -42,7 +42,7 @@
   text-decoration: none;
   width: fit-content;
 }
-.rd svg:not(.scope) {
+.rd svg:not(.scope > svg) {
   width: 17px;
   height: 17px;
   flex: none;
@@ -130,7 +130,74 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 100dvh;
-  background: #0c0c12;
+  --edge: rgb(255 255 255 / 0.09);
+  --dim: #71717a;
+  --accent: #93c5fd;
+  --text-h: white;
+  color: #f4f4f5;
+  background: #050507;
+}
+.rd .gate .radar-brand {
+  color: white;
+}
+.rd .gate .radar-brand svg {
+  color: #b2bafa;
+}
+.rd .gate :focus-visible {
+  outline-color: var(--accent);
+}
+.rd .gate label {
+  color: #d4d4d8;
+}
+.rd .gate input {
+  height: 44px;
+  border-radius: 8px;
+  background: #0b0b0f;
+  border-color: var(--edge);
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.rd .gate input:focus {
+  outline: none;
+  background: #0e0e14;
+  border-color: rgb(147 197 253 / 0.45);
+  box-shadow: 0 0 0 2px rgb(59 130 246 / 0.1);
+}
+.rd .gate ::placeholder {
+  color: #52525b;
+}
+.rd .gate button.primary {
+  background: white;
+  border-color: white;
+  color: black;
+  font-weight: 500;
+  box-shadow: none;
+  transition:
+    transform 0.1s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.rd .gate button.primary:hover {
+  background: #f4f4f5;
+  box-shadow: 0 0 24px rgb(147 197 253 / 0.18);
+}
+.rd .gate button.primary:active {
+  transform: scale(0.985);
+}
+.rd .gate .primary svg {
+  transition: transform 0.15s;
+}
+.rd .gate button.primary:hover svg {
+  transform: translateX(2px);
+}
+.rd .gate button.link {
+  color: rgb(147 197 253 / 0.9);
+  transition: color 0.15s;
+}
+.rd .gate button.link:hover {
+  color: #d8b4fe;
 }
 .rd .poster {
   display: flex;
@@ -139,36 +206,41 @@
   justify-content: space-between;
   overflow: hidden;
   padding: clamp(36px, 5vw, 90px);
-  background:
-    radial-gradient(ellipse at 54% 42%, #38266388, transparent 59%),
-    linear-gradient(150deg, #19152b, #0e0c19);
-  border-right: 1px solid var(--edge);
+  background: #000;
 }
-.rd .poster:before {
+.rd .poster::after {
   content: '';
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(#bda3ff35 0.8px, transparent 1px);
-  background-size: 19px 19px;
-  mask-image: radial-gradient(ellipse, black, transparent 80%);
+  inset: 0 0 0 auto;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(147, 197, 253, 0.14) 35%,
+    rgba(192, 132, 252, 0.14) 65%,
+    transparent
+  );
+}
+.rd .poster small {
+  font:
+    11px 'JetBrains Mono Variable',
+    monospace;
+  letter-spacing: 0.22em;
+  color: rgba(147, 197, 253, 0.6);
 }
 .rd .poster h1 {
-  font-size: clamp(34px, 4vw, 72px);
+  font-size: clamp(36px, 3.75vw, 48px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: rgba(255, 255, 255, 0.95);
   margin-top: 16px;
 }
-.rd em {
-  font-weight: 450;
-  color: var(--accent);
-}
-.rd .scope {
-  width: min(100%, 48vh, 550px);
-  margin: 20px auto;
-  display: block;
-}
-.rd .sweep {
-  transform-origin: center;
-  animation: turn 14s linear infinite;
+.rd .poster em {
+  font-style: normal;
+  background: linear-gradient(90deg, #93c5fd, #fff, #c084fc);
+  background-clip: text;
+  color: transparent;
 }
 .rd .spin {
   animation: turn 1s linear infinite;
@@ -179,7 +251,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rd .sweep,
   .rd .spin {
     animation: none;
   }
@@ -193,48 +264,51 @@
 .rd .entry form {
   width: min(100%, 385px);
 }
-@keyframes login-enter {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rd .gate .poster,
-  .rd .gate .entry {
-    animation: login-enter 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-  .rd .gate .entry {
-    animation-delay: 70ms;
-  }
-}
-.rd .back:hover {
-  color: var(--accent);
-}
 .rd .back {
   position: absolute;
   top: 38px;
   left: 42px;
-  font-size: 13px;
-  color: var(--dim);
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #a1a1aa;
+  background: rgb(255 255 255 / 2%);
+  border: 1px solid rgb(255 255 255 / 8%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.rd .back:hover {
+  color: #f4f4f5;
+  background: rgb(255 255 255 / 6%);
+  border-color: rgb(255 255 255 / 16%);
+}
+.rd .gate .back svg {
+  width: 13px;
+  height: 13px;
+  color: #71717a;
+}
+.rd .gate .back:hover svg {
+  color: #e4e4e7;
+  transform: translateX(-2px);
 }
 .rd .mark {
   display: grid;
   place-items: center;
-  background: #29223f;
+  background: #ffffff08;
+  box-shadow: inset 0 1px 0 #ffffff14;
   color: var(--accent);
   width: 48px;
   height: 48px;
   border-radius: 15px;
   margin-bottom: 24px;
-  border: 1px solid #4d3a74;
+  border: 1px solid var(--edge);
 }
 .rd .mark svg {
   width: 28px;
   height: 28px;
 }
 .rd .entry h2 {
-  font-size: 34px;
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: -0.025em;
   margin-bottom: 9px;
 }
 .rd .entry h2 + p {
@@ -421,13 +495,14 @@
   }
 }
 .rd .entry form > button.google {
-  background: #fafafa;
-  color: #202124;
-  font-weight: 600;
+  background: #ffffff0a;
+  border-color: #ffffff1c;
+  color: #f4f4f5;
+  font-weight: 500;
   margin-top: 0;
 }
 .rd .entry form > button.google:hover {
-  background: #ede9ff;
+  background: #ffffff14;
 }
 .rd .google svg {
   width: 20px;

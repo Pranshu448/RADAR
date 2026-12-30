@@ -1,5 +1,7 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, Bell, Briefcase, Check, Code2, Cpu, ShieldCheck, Tag } from 'lucide-react'
 import Brand from './Brand.jsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import './App.css'
 
@@ -64,23 +66,113 @@ const featureCards = [
 const workflowCards = [
   {
     label: 'Step 01',
+    accent: '#93c5fd',
     display: 'Watch',
     title: 'Set a watch condition',
     copy: 'Add a URL, describe the change you care about and choose how often to check. The first scan saves a baseline.'
   },
   {
     label: 'Step 02',
+    accent: '#fff',
     display: 'Compare',
     title: 'Compare page snapshots',
     copy: 'If the page is unchanged, RADAR skips AI. Otherwise, it checks the differences against your rule and previous alerts.'
   },
   {
     label: 'Step 03',
+    accent: '#c084fc',
     display: 'Alert',
     title: 'Review a match',
     copy: 'Review the matching excerpt in RADAR or send alerts to your inbox, a Discord channel or a custom webhook.'
   }
 ]
+
+function MobileWorkflow({ active, onSelect }) {
+  const reduced = useReducedMotion()
+  const card = workflowCards[active]
+  return (
+    <div className="mobile-workflow">
+      <div className="step-bar" role="group" aria-label="Workflow steps">
+        {workflowCards.map((step, index) => (
+          <button
+            type="button"
+            key={step.title}
+            aria-pressed={active === index}
+            style={{ '--step-color': step.accent }}
+            onClick={() => onSelect(index)}
+          >
+            <span className="step-number">{step.label.slice(-2)}</span>
+            {step.display}
+          </button>
+        ))}
+      </div>
+      <div className="step-description" aria-live="polite" aria-atomic="true">
+        {/* Size the shared row to the longest wrapped copy, even during exits. */}
+        {workflowCards.map(step => (
+          <p key={step.title} aria-hidden="true" className="step-measure">{step.copy}</p>
+        ))}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={card.title}
+            initial={{ opacity: 0, y: reduced ? 0 : 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduced ? 0 : -4 }}
+            transition={{ duration: 0.16 }}
+            style={{ color: card.accent }}
+          >
+            <span className="step-number">{card.label}</span>
+            <p>{card.copy}</p>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
+
+function DesktopWorkflow({ active, onSelect }) {
+  const card = workflowCards[active]
+  const reduced = useReducedMotion()
+  return (
+    <>
+      <div className="workflow-detail-panel" aria-live="polite" aria-atomic="true">
+        {/* Reserve the tallest wrapped description while the active step changes. */}
+        {workflowCards.map(step => (
+          <p key={step.title} aria-hidden="true">{step.copy}</p>
+        ))}
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            key={card.title}
+            initial={{ opacity: 0, y: reduced ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduced ? 0 : -4 }}
+            transition={{ duration: 0.16 }}
+          >
+            <span className="workflow-detail-label" style={{ color: card.accent }}>{card.label}</span>
+            <p>{card.copy}</p>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      <div className="workflow-grid" role="group" aria-label="Workflow steps">
+        {workflowCards.map((step, index) => (
+          <button
+            key={step.title}
+            type="button"
+            className="workflow-arc-card"
+            style={{ '--step-color': step.accent }}
+            aria-pressed={active === index}
+            onMouseEnter={() => onSelect(index)}
+            onFocus={() => onSelect(index)}
+            onClick={() => onSelect(index)}
+          >
+            <span className="workflow-label">{step.label}</span>
+            <span className="workflow-title">{step.display}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
 
 const workflowLogs = [
   '> Checking the careers page...',
@@ -89,11 +181,11 @@ const workflowLogs = [
   '> Alert saved for Bengaluru · SWE Intern.'
 ]
 
-const plans = [
+const useCases = [
   {
     name: 'Careers page',
-    price: 'Job',
-    suffix: 'alerts',
+    icon: Briefcase,
+    title: 'Job',
     points: [
       'Watch a company’s open positions',
       'Specify a role, location or experience level',
@@ -101,12 +193,22 @@ const plans = [
     ]
   },
   {
+    name: 'Product & pricing',
+    icon: Tag,
+    title: 'Price',
+    points: [
+      'Track product pages or SaaS pricing tiers',
+      'Set a target price, discount or restock rule',
+      'Get notified the moment a drop goes live'
+    ]
+  },
+  {
     name: 'Developer changelog',
-    price: 'API',
-    suffix: 'alerts',
+    icon: Code2,
+    title: 'API',
     badge: 'For developers',
     points: [
-      'Follow an API changelog',
+      'Follow an API changelog or docs page',
       'Watch for endpoint deprecations or new limits',
       'Review the exact lines that changed'
     ]
@@ -163,7 +265,11 @@ const todaysBrief = {
     'That is the read for today. If you want to change what tomorrow looks like, open the profile menu to manage saved links or adjust how RADAR builds your brief.'
 }
 
+const MobileRadar = lazy(() => import('./MobileRadar.jsx'))
+const phoneQuery = window.matchMedia('(max-width: 640px)')
+
 function App() {
+  const [phone, setPhone] = useState(phoneQuery.matches)
   const [token, setToken] = useState(() => readTokenFromStorage())
   const [isLoggedIn, setIsLoggedIn] = useState(Boolean(readTokenFromStorage()))
   const [profile, setProfile] = useState(null)
@@ -181,12 +287,17 @@ function App() {
   const [activeWorkflowCard, setActiveWorkflowCard] = useState(0)
   const [activeFaqIndex, setActiveFaqIndex] = useState(0)
   const [typedFaqAnswer, setTypedFaqAnswer] = useState('')
-  const featurePillCloudRef = useRef(null)
-  const featurePillRefs = useRef([])
   const profileMenuRef = useRef(null)
   const briefSettingsRef = useRef(null)
 
   useEffect(() => {
+    const syncWidth = () => setPhone(phoneQuery.matches)
+    phoneQuery.addEventListener('change', syncWidth)
+    return () => phoneQuery.removeEventListener('change', syncWidth)
+  }, [])
+
+  useEffect(() => {
+    if (phone) return
     const existingScript = document.querySelector('script[data-spline-viewer="true"]')
 
     if (existingScript) {
@@ -198,7 +309,7 @@ function App() {
     script.src = 'https://unpkg.com/@splinetool/viewer@1.12.90/build/spline-viewer.js'
     script.dataset.splineViewer = 'true'
     document.head.appendChild(script)
-  }, [])
+  }, [phone])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -359,112 +470,6 @@ function App() {
     timeoutId = window.setTimeout(tick, 420)
 
     return () => window.clearTimeout(timeoutId)
-  }, [])
-
-  useEffect(() => {
-    const cloud = featurePillCloudRef.current
-
-    if (!cloud) {
-      return undefined
-    }
-
-    const pills = featurePillRefs.current.filter(Boolean)
-
-    if (!pills.length) {
-      return undefined
-    }
-
-    const rotations = [-9, 7, -5, 8, -10]
-    let animationFrameId = 0
-    let previousTime = 0
-    let cloudRect = cloud.getBoundingClientRect()
-    let states = []
-
-    const buildStates = () =>
-      pills.map((pill, index) => {
-        const rect = pill.getBoundingClientRect()
-        const availableX = Math.max(cloudRect.width - rect.width, 0)
-        const availableY = Math.max(cloudRect.height - rect.height, 0)
-        const baseX = availableX * [0.54, 0.78, 0.3, 0.62, 0.08][index]
-        const baseY = availableY * [0.08, 0.3, 0.58, 0.74, 0.42][index]
-
-        return {
-          x: Math.min(baseX, availableX),
-          y: Math.min(baseY, availableY),
-          vx: [34, -41, 38, -36, 43][index],
-          vy: [29, 35, -31, -39, 33][index],
-          width: rect.width,
-          height: rect.height,
-          rotation: rotations[index] ?? 0,
-          driftSeed: index * 1.7 + 0.9
-        }
-      })
-
-    const applyPositions = () => {
-      states.forEach((state, index) => {
-        pills[index].style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg)`
-      })
-    }
-
-    const syncBounds = () => {
-      cloudRect = cloud.getBoundingClientRect()
-      states = buildStates()
-      applyPositions()
-    }
-
-    const step = (timestamp) => {
-      if (!previousTime) {
-        previousTime = timestamp
-      }
-
-      const deltaSeconds = Math.min((timestamp - previousTime) / 1000, 0.032)
-      previousTime = timestamp
-
-      states.forEach((state) => {
-        const driftX = Math.sin(timestamp * 0.00042 + state.driftSeed) * 4.8
-        const driftY = Math.cos(timestamp * 0.00036 + state.driftSeed * 1.3) * 4.2
-
-        state.vx += driftX * deltaSeconds
-        state.vy += driftY * deltaSeconds
-
-        state.vx = Math.max(Math.min(state.vx, 52), -52)
-        state.vy = Math.max(Math.min(state.vy, 48), -48)
-
-        state.x += state.vx * deltaSeconds
-        state.y += state.vy * deltaSeconds
-
-        const maxX = Math.max(cloudRect.width - state.width, 0)
-        const maxY = Math.max(cloudRect.height - state.height, 0)
-
-        if (state.x <= 0) {
-          state.x = 0
-          state.vx = Math.abs(state.vx) * 0.92
-        } else if (state.x >= maxX) {
-          state.x = maxX
-          state.vx = -Math.abs(state.vx) * 0.92
-        }
-
-        if (state.y <= 0) {
-          state.y = 0
-          state.vy = Math.abs(state.vy) * 0.92
-        } else if (state.y >= maxY) {
-          state.y = maxY
-          state.vy = -Math.abs(state.vy) * 0.92
-        }
-      })
-
-      applyPositions()
-      animationFrameId = window.requestAnimationFrame(step)
-    }
-
-    syncBounds()
-    animationFrameId = window.requestAnimationFrame(step)
-    window.addEventListener('resize', syncBounds)
-
-    return () => {
-      window.cancelAnimationFrame(animationFrameId)
-      window.removeEventListener('resize', syncBounds)
-    }
   }, [])
 
   useEffect(() => {
@@ -919,7 +924,7 @@ function App() {
       <div className="page-glow page-glow-bottom"></div>
 
       <section className="site-frame">
-        <section className="hero-section">
+        <div className="hero-section">
           <div className="hero-stage">
             <header className="topbar">
               <Brand />
@@ -927,7 +932,7 @@ function App() {
               <nav className="topnav">
                 <a href="#features">Features</a>
                 <a href="#workflow">Workflow</a>
-                <a href="#pricing">Use cases</a>
+                <a href="#use-cases">Use cases</a>
                 <a href="#faq">FAQ</a>
               </nav>
 
@@ -937,263 +942,258 @@ function App() {
                     Log out
                   </button>
                 ) : (
-                  <button type="button" className="ghost-button" onClick={handleLogin}>
-                    Login
+                  <button type="button" className="nav-pill login-pill" onClick={handleLogin}>
+                    Login <ArrowRight size={15} aria-hidden="true" />
                   </button>
                 )}
               </div>
             </header>
 
-            <div className="spline-shell">
-              <spline-viewer
-                class="spline-viewer"
-                url="/radar.splinecode"
-              ></spline-viewer>
-              <div className="spline-fade"></div>
-            </div>
+            {phone ? (
+              <Suspense fallback={<div className="mobile-orbit" />}>
+                <MobileRadar />
+              </Suspense>
+            ) : (
+              <div className="spline-shell">
+                <spline-viewer class="spline-viewer" url="/radar.splinecode" />
+                <div className="spline-fade" />
+              </div>
+            )}
           </div>
 
-          <div className="hero-content-row">
-            <div className="hero-copy-block">
-              <h1 className="typing-headline" aria-label={HERO_HEADLINE}>
-                <span>{typedHeadline.slice(0, HERO_HEADLINE_PREFIX.length)}</span>
-                <span className="headline-accent">
-                  {typedHeadline.slice(
-                    HERO_HEADLINE_PREFIX.length,
-                    HERO_HEADLINE_PREFIX.length + HERO_HEADLINE_HIGHLIGHT.length
-                  )}
-                </span>
-                <span>
-                  {typedHeadline.slice(
-                    HERO_HEADLINE_PREFIX.length + HERO_HEADLINE_HIGHLIGHT.length
-                  )}
-                </span>
-                <span className="typing-caret" aria-hidden="true"></span>
-              </h1>
-            </div>
+          <div className="post-hero">
+            <section className="hero-content-row">
+              <div className="hero-copy-block">
+                <h1 className="typing-headline" aria-label={HERO_HEADLINE}>
+                  <span>{typedHeadline.slice(0, HERO_HEADLINE_PREFIX.length)}</span>
+                  <span className="headline-accent">
+                    {typedHeadline.slice(
+                      HERO_HEADLINE_PREFIX.length,
+                      HERO_HEADLINE_PREFIX.length + HERO_HEADLINE_HIGHLIGHT.length
+                    )}
+                  </span>
+                  <span>
+                    {typedHeadline.slice(
+                      HERO_HEADLINE_PREFIX.length + HERO_HEADLINE_HIGHLIGHT.length
+                    )}
+                  </span>
+                  <span className="typing-caret" aria-hidden="true"></span>
+                </h1>
+              </div>
 
-            <div className="hero-visual">
-              <div className="hero-grid"></div>
-              <article className="floating-card floating-card-left">
-                <span className="floating-label">Watching</span>
-                <strong>Engineering careers page</strong>
-              </article>
-              <article className="floating-card floating-card-center">
-                <span className="floating-label">New opening</span>
-                <strong>Software Engineering Intern</strong>
-              </article>
-              <article className="floating-card floating-card-right">
-                <span className="floating-label">Rule matched</span>
-                <strong>Bengaluru, India</strong>
-              </article>
-              <div className="orb orb-one"></div>
-              <div className="orb orb-two"></div>
-            </div>
-          </div>
-        </section>
+              <div className="hero-visual">
+                <div className="hero-grid"></div>
+                <article className="floating-card floating-card-left">
+                  <span className="floating-label">Watching</span>
+                  <strong>Engineering careers page</strong>
+                </article>
+                <article className="floating-card floating-card-center">
+                  <span className="floating-label">New opening</span>
+                  <strong>Software Engineering Intern</strong>
+                </article>
+                <article className="floating-card floating-card-right">
+                  <span className="floating-label">Rule matched</span>
+                  <strong>Bengaluru, India</strong>
+                </article>
+                <div className="orb orb-one"></div>
+                <div className="orb orb-two"></div>
+              </div>
+            </section>
 
-        <section id="features" className="content-section">
-          <div className="section-heading split-heading">
-            <div>
-              <p className="section-kicker">Why RADAR</p>
-              <h2 className="workflow-headline">
-                You set the rule.
-                <br />
-                RADAR checks the page.
-              </h2>
-            </div>
-          </div>
-
-          <div className="feature-grid">
-            {featureCards.map((card) => (
-              <article key={card.title} className={`feature-card feature-card-${card.tone}`}>
-                <h3>{card.title}</h3>
-                <p>{card.copy}</p>
-                {card.pills ? (
-                  <div className="feature-pill-cloud" aria-hidden="true" ref={featurePillCloudRef}>
-                    {card.pills.map((pill, index) => (
-                      <span
-                        key={pill}
-                        className="feature-pill"
-                        ref={(node) => {
-                          featurePillRefs.current[index] = node
-                        }}
-                      >
-                        {pill}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="workflow" className="content-section">
-          <div className="workflow-layout">
-            <div className="workflow-copy-column">
+            <section id="features" className="content-section">
               <div className="section-heading">
-                <p className="section-kicker">Workflow</p>
-                <h2 className="workflow-headline">How a page change becomes an alert.</h2>
+                <p className="section-kicker">Why RADAR</p>
+                <h2 className="workflow-headline">
+                  {phone ? 'You set the rules. We check the page.' : (
+                    <>You set the rule.<br />RADAR checks the page.</>
+                  )}
+                </h2>
               </div>
 
-              <div className="workflow-detail-panel">
-                <span className="workflow-detail-label">{workflowCards[activeWorkflowCard].label}</span>
-                <p>{workflowCards[activeWorkflowCard].copy}</p>
-              </div>
-
-              <div className="workflow-grid">
-                {workflowCards.map((card, index) => (
-                  <article
-                    key={card.title}
-                    className={`workflow-card workflow-arc-card ${index === activeWorkflowCard ? 'is-active' : ''}`}
-                    onMouseEnter={() => setActiveWorkflowCard(index)}
-                    onFocus={() => setActiveWorkflowCard(index)}
-                    onClick={() => setActiveWorkflowCard(index)}
-                    tabIndex={0}
-                  >
-                    <span className="workflow-label">{card.label}</span>
-                    <h3>{card.display}</h3>
+              <div className="feature-grid">
+                {featureCards.map((card) => (
+                  <article key={card.title} className={`feature-card feature-card-${card.tone}`}>
+                    <h3>{card.title}</h3>
+                    <p>{card.copy}</p>
+                    {card.pills ? (
+                      <div className="feature-pill-cloud" aria-hidden="true">
+                        {card.pills.map(pill => (
+                          <span key={pill} className="feature-pill">{pill}</span>
+                        ))}
+                      </div>
+                    ) : null}
                   </article>
                 ))}
               </div>
-            </div>
+            </section>
 
-            <div className="terminal-shell" aria-label="RADAR workflow activity">
-              <div className="terminal-topbar">
-                <span className="terminal-dot terminal-dot-red"></span>
-                <span className="terminal-dot terminal-dot-yellow"></span>
-                <span className="terminal-dot terminal-dot-green"></span>
-                <span className="terminal-title">radar-agent</span>
+            <section id="workflow" className="content-section">
+              <div className="workflow-layout">
+                <div className="workflow-copy-column">
+                  <div className="section-heading">
+                    <p className="section-kicker">Workflow</p>
+                    <h2 className="workflow-headline">How a page change becomes an alert.</h2>
+                  </div>
+
+                  <MobileWorkflow active={activeWorkflowCard} onSelect={setActiveWorkflowCard} />
+
+                  <DesktopWorkflow active={activeWorkflowCard} onSelect={setActiveWorkflowCard} />
+                </div>
+
+                <div className="terminal-shell" aria-label="RADAR workflow activity">
+                  <div className="terminal-topbar">
+                    <span className="terminal-dot terminal-dot-red"></span>
+                    <span className="terminal-dot terminal-dot-yellow"></span>
+                    <span className="terminal-dot terminal-dot-green"></span>
+                    <span className="terminal-title">radar-agent</span>
+                  </div>
+
+                  <div className="terminal-body">
+                    {workflowLogs.map((line, index) => (
+                      <p key={line} className="terminal-line">
+                        <span>{terminalLines[index]}</span>
+                        {index === terminalLines.findIndex((entry) => entry.length < workflowLogs[index].length) ||
+                        (terminalLines.every((entry, entryIndex) => entry.length === workflowLogs[entryIndex].length) &&
+                          index === workflowLogs.length - 1) ? (
+                          <span className="terminal-caret" aria-hidden="true"></span>
+                        ) : null}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section id="use-cases" className="content-section">
+              <div id="pricing" className="section-heading">
+                <p className="section-kicker">Use cases</p>
+                <h2 className="workflow-headline">
+                  {phone ? 'Track job openings and price drops.' : (
+                    <>One monitor for each<br />change you care about.</>
+                  )}
+                </h2>
               </div>
 
-              <div className="terminal-body">
-                {workflowLogs.map((line, index) => (
-                  <p key={line} className="terminal-line">
-                    <span>{terminalLines[index]}</span>
-                    {index === terminalLines.findIndex((entry) => entry.length < workflowLogs[index].length) ||
-                    (terminalLines.every((entry, entryIndex) => entry.length === workflowLogs[entryIndex].length) &&
-                      index === workflowLogs.length - 1) ? (
-                      <span className="terminal-caret" aria-hidden="true"></span>
-                    ) : null}
-                  </p>
+              <div className="pricing-grid">
+                {useCases.map(({ name, title, icon: Icon, points, badge }) => (
+                  <article key={name} className={badge ? 'price-card price-card-premium' : 'price-card'}>
+                    <div className="price-header">
+                      <p className="price-name"><Icon size={14} aria-hidden="true" />{name}</p>
+                      {badge && <span className="price-badge">{badge}</span>}
+                    </div>
+                    <h3 className="price-row"><strong>{title}</strong> <span>alerts</span></h3>
+
+                    <ul className="price-points">
+                      {points.map((point) => (
+                        <li key={point}><Check size={14} aria-hidden="true" />{point}</li>
+                      ))}
+                    </ul>
+
+                    <button
+                      type="button"
+                      className="price-button"
+                      onClick={isLoggedIn ? handleLogout : handleLogin}
+                    >
+                      {isLoggedIn ? 'Logged in' : 'Get started'}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </article>
                 ))}
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        <section id="pricing" className="content-section">
-          <div className="section-heading pricing-heading-wrap">
-            <p className="section-kicker">Use cases</p>
-            <h2 className="workflow-headline pricing-headline">
-              One monitor for each
-              <br />
-              change you care about.
-            </h2>
-          </div>
+            <section id="faq" className="content-section faq-section">
+              <div className="faq-overview">
+                <div>
+                  <p className="section-kicker">Questions</p>
+                  <h2 className="workflow-headline faq-headline">
+                    {phone ? 'When does RADAR send you an alert?' : 'How does RADAR decide when to alert you?'}
+                  </h2>
+                  <p className="faq-subtitle">
+                    Select a question in the chat to see how RADAR filters noisy updates, schedules checks, and delivers alerts.
+                  </p>
+                </div>
+                <ul className="faq-facts">
+                  <li>
+                    <Cpu size={14} aria-hidden="true" />
+                    <span><strong>Diff-first checks</strong> Unchanged pages are skipped before any AI call runs.</span>
+                  </li>
+                  <li>
+                    <ShieldCheck size={14} aria-hidden="true" />
+                    <span><strong>Encrypted BYOK</strong> Primary &amp; fallback API keys stored in Supabase Vault.</span>
+                  </li>
+                  <li>
+                    <Bell size={14} aria-hidden="true" />
+                    <span><strong>Every change logged</strong> Full check history, diff snapshots, and email/webhook alerts.</span>
+                  </li>
+                </ul>
+              </div>
 
-          <div className="pricing-grid">
-            {plans.map((plan) => (
-              <article key={plan.name} className={`price-card ${plan.badge ? 'price-card-premium' : ''}`}>
-                <div className="price-header">
-                  <div>
-                    <p className="price-name">{plan.name}</p>
-                    <div className="price-row">
-                      <strong>{plan.price}</strong>
-                      <span>{plan.suffix}</span>
-                    </div>
+              <div className="faq-console">
+                <div className="faq-console-topbar">
+                  <div className="faq-console-dots" aria-hidden="true">
+                    <span className="terminal-dot terminal-dot-red"></span>
+                    <span className="terminal-dot terminal-dot-yellow"></span>
+                    <span className="terminal-dot terminal-dot-green"></span>
                   </div>
-                  {plan.badge ? <span className="price-badge">{plan.badge}</span> : null}
+                  <span className="faq-console-title">RADAR chat</span>
+                  <span className="faq-console-status">Quick answers</span>
                 </div>
 
-                <div className="price-points">
-                  {plan.points.map((point) => (
-                    <p key={point}>{point}</p>
+                <div className="faq-chat-thread">
+                  <article className="faq-message faq-message-agent">
+                    <span className="faq-message-label">RADAR</span>
+                    <p>Pick a question to learn how monitoring works.</p>
+                  </article>
+
+                  <article className="faq-message faq-message-user">
+                    <span className="faq-message-label">You</span>
+                    <p>{faqs[activeFaqIndex].question}</p>
+                  </article>
+
+                  <article className="faq-message faq-message-agent faq-message-answer">
+                    <span className="faq-message-label">RADAR</span>
+                    <p>
+                      {typedFaqAnswer}
+                      {typedFaqAnswer.length < faqs[activeFaqIndex].answer.length ? (
+                        <span className="faq-typing-caret" aria-hidden="true"></span>
+                      ) : null}
+                    </p>
+                  </article>
+                </div>
+
+                <div className="faq-prompt-bar" aria-label="Suggested prompts">
+                  {faqs.map((item, index) => (
+                    <button
+                      key={item.question}
+                      type="button"
+                      className={`faq-prompt-pill ${index === activeFaqIndex ? 'is-active' : ''}`}
+                      onClick={() => setActiveFaqIndex(index)}
+                    >
+                      {item.question}
+                    </button>
                   ))}
                 </div>
-
-                <button
-                  type="button"
-                  className={plan.badge ? 'primary-button price-button' : 'ghost-button price-button'}
-                  onClick={isLoggedIn ? handleLogout : handleLogin}
-                >
-                  {isLoggedIn ? 'Logged in' : 'Get started'}
-                </button>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section id="faq" className="content-section faq-section">
-          <div className="faq-copy-column">
-            <p className="section-kicker">Questions</p>
-            <h2 className="workflow-headline faq-headline">How does RADAR decide when to alert you?</h2>
-          </div>
-
-          <div className="faq-console">
-            <div className="faq-console-topbar">
-              <div className="faq-console-dots" aria-hidden="true">
-                <span className="terminal-dot terminal-dot-red"></span>
-                <span className="terminal-dot terminal-dot-yellow"></span>
-                <span className="terminal-dot terminal-dot-green"></span>
               </div>
-              <span className="faq-console-title">RADAR chat</span>
-              <span className="faq-console-status">Quick answers</span>
-            </div>
+            </section>
 
-            <div className="faq-chat-thread">
-              <article className="faq-message faq-message-agent">
-                <span className="faq-message-label">RADAR</span>
-                <p>Pick a question to learn how monitoring works.</p>
-              </article>
-
-              <article className="faq-message faq-message-user">
-                <span className="faq-message-label">You</span>
-                <p>{faqs[activeFaqIndex].question}</p>
-              </article>
-
-              <article className="faq-message faq-message-agent faq-message-answer">
-                <span className="faq-message-label">RADAR</span>
-                <p>
-                  {typedFaqAnswer}
-                  {typedFaqAnswer.length < faqs[activeFaqIndex].answer.length ? (
-                    <span className="faq-typing-caret" aria-hidden="true"></span>
-                  ) : null}
-                </p>
-              </article>
-            </div>
-
-            <div className="faq-prompt-bar" aria-label="Suggested prompts">
-              {faqs.map((item, index) => (
-                <button
-                  key={item.question}
-                  type="button"
-                  className={`faq-prompt-pill ${index === activeFaqIndex ? 'is-active' : ''}`}
-                  onClick={() => setActiveFaqIndex(index)}
-                >
-                  {item.question}
+            <section className="cta-banner">
+              <div>
+                <p className="section-kicker">Create your first monitor</p>
+                <h2 className="workflow-headline cta-headline">
+                  What should RADAR watch for you?
+                </h2>
+              </div>
+              {isLoggedIn ? (
+                <div className="cta-loggedin">You are logged in and on the dashboard.</div>
+              ) : (
+                <button type="button" className="primary-button" onClick={handleLogin}>
+                  Get started
                 </button>
-              ))}
-            </div>
+              )}
+            </section>
           </div>
-        </section>
-
-        <section className="cta-banner">
-          <div>
-            <p className="section-kicker">Create your first monitor</p>
-            <h2 className="workflow-headline cta-headline">
-              What should RADAR watch for you?
-            </h2>
-          </div>
-          {isLoggedIn ? (
-            <div className="cta-loggedin">You are logged in and on the dashboard.</div>
-          ) : (
-            <button type="button" className="primary-button" onClick={handleLogin}>
-              Get started
-            </button>
-          )}
-        </section>
+        </div>
       </section>
     </main>
   )

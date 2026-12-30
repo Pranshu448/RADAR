@@ -1,0 +1,372 @@
+.console dialog.monitorEditor {
+  --line: rgba(255, 255, 255, 0.08);
+  --pad: 24px;
+  background: #0d0d10;
+  color: #ededf0;
+  width: min(580px, calc(100% - 24px));
+  max-width: none;
+  max-height: 88dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 #ffffff0f,
+    0 24px 96px #0009;
+  overflow: hidden;
+}
+.monitorEditor[open]::backdrop {
+  background: rgb(0 0 0/0.65);
+  backdrop-filter: blur(12px);
+  animation: editorShade 0.15s ease-out;
+}
+.monitorEditor[data-closing='true']::backdrop {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+@keyframes editorShade {
+  from {
+    opacity: 0;
+  }
+}
+.monitorEditor form {
+  max-height: calc(88dvh - 2px);
+}
+.editorHead {
+  padding: 18px var(--pad) 16px;
+  border-bottom: 1px solid var(--line);
+}
+.monitorEditor .editorHead h2 {
+  font-size: 19px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+.editorHead p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.console .editorHead button[aria-label] {
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--dim);
+}
+.editorBody {
+  padding: 0 var(--pad);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #38383d transparent;
+  scroll-padding-block: 20px;
+}
+.editorBody::-webkit-scrollbar {
+  width: 5px;
+}
+.editorBody::-webkit-scrollbar-thumb {
+  background: #38383d;
+  border-radius: 4px;
+}
+.editorGroup {
+  padding: 17px 0;
+}
+.editorGroup + .editorGroup {
+  border-top: 1px solid #ffffff10;
+}
+.targetPair,
+.modelPair {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.schedulePair {
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+}
+.monitorEditor .editorBody label,
+.monitorEditor .fieldLabel {
+  display: block;
+  margin: 0;
+  min-width: 0;
+  color: #bcbcc4;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.monitorEditor .control,
+.monitorEditor .segments,
+.monitorEditor .prompt,
+.monitorEditor .presets,
+.monitorEditor .provider {
+  margin-top: 6px;
+}
+.monitorEditor .control {
+  position: relative;
+}
+.monitorEditor .control > svg,
+.monitorEditor .provider svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #858590;
+  pointer-events: none;
+}
+.monitorEditor .control > svg {
+  left: 11px;
+}
+.monitorEditor .provider svg {
+  right: 9px;
+}
+.monitorEditor .editorBody :is(input:not([type='checkbox']), select),
+.monitorEditor .prompt {
+  height: 36px;
+  background: #121216;
+  color: #ededf0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 11px;
+  margin: 0;
+  font-size: 12.5px;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.monitorEditor .editorBody input:not([name='name']) {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.monitorEditor .editorBody .withIcon input:not([type='checkbox']) {
+  padding-left: 34px;
+}
+.monitorEditor .editorBody .control:has(.reveal) input:not([type='checkbox']) {
+  padding-right: 40px;
+}
+.console .monitorEditor .control button.reveal {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  color: #9b9ba5;
+}
+.monitorEditor .editorBody input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.monitorEditor
+  .editorBody
+  :is(input:not([type='checkbox']), select):hover:not(:disabled),
+.monitorEditor .prompt:hover {
+  background: #16161b;
+}
+.monitorEditor .editorBody :is(input:not([type='checkbox']), select):focus,
+.monitorEditor .prompt:focus-within {
+  border-color: #ffffff40;
+  box-shadow: 0 0 0 2px #ffffff0f;
+  outline: none;
+}
+.monitorEditor .editorBody .prompt {
+  margin-top: 6px;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+}
+.monitorEditor .prompt textarea {
+  min-height: 53px;
+  max-height: 32vh;
+  height: 56px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 9px 11px;
+  background: transparent;
+  outline: none;
+  border: none;
+  font-size: 13px;
+  color: #ededf0;
+}
+.monitorEditor .prompt > span {
+  padding: 4px 11px 7px;
+  font-size: 10.5px;
+  color: #93939f;
+  font-weight: 400;
+}
+.prompt > span > span:last-child {
+  font-family: var(--mono);
+}
+.monitorEditor .presets button {
+  font: 11px var(--mono);
+  padding: 0 7px;
+  min-height: 26px;
+  border-radius: 20px;
+  color: var(--dim);
+  border-color: var(--line);
+}
+.monitorEditor .presets button[aria-pressed='true'] {
+  background: #242428;
+  color: white;
+  border-color: #fff2;
+}
+.monitorEditor .presets input {
+  flex: 1;
+}
+.monitorEditor .segments {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #09090b;
+  isolation: isolate;
+}
+.monitorEditor .segments:first-child {
+  margin-top: 0;
+}
+.monitorEditor .segments button {
+  position: relative;
+  border: 0;
+  padding: 0 2px;
+  min-height: 28px;
+  font-size: 12px;
+  color: #9898a3;
+}
+.monitorEditor .schedulePair .segments button {
+  font-size: 11px;
+}
+.monitorEditor .segments button[aria-pressed='true'] {
+  color: white;
+}
+.monitorEditor .segmentPill {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: #242428;
+  border: 1px solid #ffffff12;
+  box-shadow: 0 1px 3px #0006;
+}
+.segments i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: #52525b;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+.segments i.configured {
+  background: #53dca8;
+}
+.monitorEditor .modelFields {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.monitorEditor .modelPair {
+  margin-bottom: 12px;
+}
+.monitorEditor .editorBody .provider select {
+  appearance: none;
+  cursor: pointer;
+  padding: 0 26px;
+}
+.monitorEditor .provider:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b4b4bc;
+  position: absolute;
+  left: 11px;
+  top: 15px;
+  pointer-events: none;
+}
+.monitorEditor .helper {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #9999a5;
+}
+.monitorEditor .helper svg {
+  margin-top: 1px;
+}
+.monitorEditor .channels {
+  padding: 11px 0;
+}
+.monitorEditor .channels button.channelToggle {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0;
+  color: #e4e4e7;
+  font-size: 13px;
+}
+.monitorEditor .channelToggle span {
+  font-size: 10.5px;
+  color: var(--dim);
+  border-radius: 5px;
+  background: #1c1c21;
+  padding: 2px 6px;
+}
+.monitorEditor .channels #channels > div {
+  padding-bottom: 8px;
+}
+.monitorEditor .editorBody .replace {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.monitorEditor .replace input {
+  margin: 0;
+  accent-color: white;
+}
+.monitorEditor footer {
+  padding: 13px var(--pad);
+  border-top: 1px solid var(--line);
+  background: #0d0d10e6;
+  backdrop-filter: blur(12px);
+}
+.monitorEditor footer button {
+  min-height: 33px;
+  padding: 0 13px;
+}
+.monitorEditor footer .warning {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  max-height: 16vh;
+  overflow: auto;
+  font-size: 12px;
+}
+.console .monitorEditor footer button.primary:active {
+  scale: 0.98;
+}
+@media (max-width: 560px) {
+  .console dialog.monitorEditor {
+    --pad: 15px;
+    max-height: 94dvh;
+  }
+  .monitorEditor form {
+    max-height: calc(94dvh - 2px);
+  }
+  .monitorEditor .targetPair,
+  .monitorEditor .schedulePair,
+  .monitorEditor .modelPair {
+    grid-template-columns: 1fr;
+  }
+  .monitorEditor .editorHead kbd {
+    display: none;
+  }
+  .monitorEditor .editorHead {
+    padding-block: 14px;
+  }
+  .monitorEditor .presets button {
+    padding: 0 10px;
+  }
+  .monitorEditor .segments button {
+    font-size: 11px;
+  }
+  .monitorEditor .prompt textarea {
+    height: 78px;
+  }
+}
+@supports (field-sizing: content) {
+  .monitorEditor .prompt textarea {
+    field-sizing: content;
+    height: auto;
+    min-height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .monitorEditor[open]::backdrop {
+    animation: none;
+    transition: none;
+  }
+}
