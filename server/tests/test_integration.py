@@ -53,6 +53,12 @@ class Pipeline(unittest.TestCase):
                 path,
                 json={
                     "name": "Price",
+                    "provider": "gemini",
+                    "model_name": "gemini-test",
+                    "api_key": "test-api-key-1",
+                    "fallback_provider": "groq",
+                    "fallback_model_name": "backup",
+                    "fallback_api_key": "test-backup-2",
                     "notify_channels": {"email": "test@example.org"},
                     "url": "https://example.org",
                     "watch_condition": "Price change",
@@ -60,6 +66,34 @@ class Pipeline(unittest.TestCase):
             )
             self.assertEqual(res.status_code, 201, res.text)
             item = path + "/" + res.json()["id"]
+            for response in (res, client.get(path), client.get(item)):
+                self.assertNotIn("test-api-key-1", response.text)
+                self.assertNotIn("secret_id", response.text)
+            self.assertEqual(
+                client.post(path, json={"api_key": "test-api-key-1"}).status_code, 422
+            )
+            self.assertNotIn(
+                "test-api-key-1",
+                client.post(path, json={"api_key": "test-api-key-1"}).text,
+            )
+            self.assertEqual(
+                client.patch(item, json={"provider": "groq"}).status_code, 422
+            )
+            self.assertEqual(
+                client.patch(item, json={"model_name": "../secret"}).status_code, 422
+            )
+            self.assertEqual(
+                client.patch(item, json={"api_key": "replacement-key"}).status_code, 200
+            )
+
+            def saved_key():
+                return db.execute(
+                    "SELECT secret_id, decrypted_secret FROM radar_private.monitor_keys k JOIN vault.decrypted_secrets v ON v.id=k.secret_id WHERE monitor_id=%s",
+                    (res.json()["id"],),
+                ).fetchone()
+
+            secret_id, secret = saved_key()
+            self.assertEqual(secret, "replacement-key")
             question = {"question": "What is the monthly price?"}
             self.assertEqual(client.post(item + "/ask", json=question).status_code, 409)
             fetch.return_value = FetchResult(200, "$10", "old")
@@ -194,12 +228,121 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(len(client.get(item + "/alerts").json()["items"]), 1)
             app.dependency_overrides[get_current_user_id] = lambda: str(uuid.uuid4())
             self.assertEqual(client.get(item).status_code, 404)
+            self.assertEqual(
+                client.patch(item, json={"api_key": "fake-foreign-key"}).status_code,
+                404,
+            )
+            self.assertEqual(client.delete(item).status_code, 404)
             self.assertEqual(client.post(item + "/ask", json=question).status_code, 404)
             app.dependency_overrides[get_current_user_id] = lambda: user
             self.assertEqual(
                 client.patch(item, json={"status": "paused"}).json()["status"], "paused"
             )
+            self.assertEqual(saved_key()[1], "replacement-key")
+            self.assertEqual(
+                client.patch(
+                    item,
+                    json={
+                        "provider": "groq",
+                        "api_key": "gsk_example-key",
+                        "model_name": "openai/gpt-oss-20b",
+                    },
+                ).status_code,
+                200,
+            )
+            self.assertEqual(client.get(item).json()["provider"], "groq")
             self.assertEqual(client.delete(item).status_code, 204)
+            self.assertIsNone(
+                db.execute(
+                    "select 1 from vault.secrets where id=%s", (secret_id,)
+                ).fetchone()
+            )
+
+    def test_monitor_credentials_and_failed_run(self):
+        from core.auth import get_current_user_id
+        from main import app
+
+        self.assertEqual(os.environ["DATABASE_URL"], os.environ["RADAR_TEST_DB"])
+        user = str(uuid.uuid4())
+        db = psycopg.connect(os.environ["RADAR_TEST_DB"], autocommit=True)
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO auth.users(id) VALUES (%s)", (user,))
+        self.addCleanup(db.execute, "DELETE FROM auth.users WHERE id=%s", (user,))
+        self.addCleanup(app.dependency_overrides.clear)
+        app.dependency_overrides[get_current_user_id] = lambda: user
+        with (
+            patch(
+                "main.get_settings",
+                return_value=SimpleNamespace(scheduler_enabled=False),
+            ),
+            patch("routes.monitors.resolve_public"),
+            patch("agent.graph.fetch_page") as fetch,
+            patch(
+                "httpx.AsyncClient.post",
+                return_value=httpx.Response(
+                    401, request=httpx.Request("POST", "https://example.org")
+                ),
+            ) as send,
+            TestClient(app) as client,
+        ):
+            path = "/v1/monitors"
+            body = {
+                "name": "Jobs",
+                "url": "https://example.org",
+                "watch_condition": "New job",
+                "provider": "groq",
+                "model_name": "first",
+                "api_key": "secret-primary",
+            }
+            self.assertEqual(client.post(path, json=body).status_code, 422)
+            body.update(
+                fallback_provider="groq",
+                fallback_model_name="second",
+                fallback_api_key="secret-secondary",
+            )
+            response = client.post(path, json=body)
+            self.assertEqual(response.status_code, 201, response.text)
+            self.assertNotIn("secret-secondary", response.text)
+            item = path + "/" + response.json()["id"]
+            self.assertEqual(
+                client.patch(
+                    item, json={"fallback_api_key": "rotated-backup"}
+                ).status_code,
+                200,
+            )
+            fetch.return_value = FetchResult(200, "A", "1")
+            self.assertIn("NO_CHANGE", client.get(item + "/runs/stream").text)
+            send.assert_not_called()
+            fetch.return_value = FetchResult(200, "B", "2")
+            events = client.get(item + "/runs/stream").text
+            self.assertIn("Both AI requests failed", events)
+            self.assertNotIn("rotated-backup", events)
+            self.assertEqual(
+                [
+                    (c.kwargs["json"]["model"], c.kwargs["headers"]["Authorization"])
+                    for c in send.await_args_list
+                ],
+                [
+                    ("first", "Bearer secret-primary"),
+                    ("second", "Bearer rotated-backup"),
+                ],
+            )
+            failed = client.get(item + "/runs").json()["items"][0]
+            self.assertEqual(failed["status"], "failed")
+            self.assertIn("API keys", failed["decision_reason"])
+            self.assertEqual(client.get(item + "/alerts").json()["items"], [])
+            self.assertEqual(client.get(item).json()["last_hash"], "1")
+            self.assertEqual(
+                client.post(item + "/ask", json={"question": "Which job?"}).status_code,
+                502,
+            )
+            self.assertEqual(client.delete(item).status_code, 204)
+            self.assertEqual(
+                db.execute(
+                    "SELECT count(*) FROM vault.decrypted_secrets WHERE decrypted_secret IN ('secret-primary','rotated-backup','secret-secondary')"
+                ).fetchone()[0],
+                0,
+            )
 
     def test_startup_scheduler_only_runs_due_active_monitors(self):
         self.assertEqual(os.environ["DATABASE_URL"], os.environ["RADAR_TEST_DB"])
@@ -215,6 +358,11 @@ class Pipeline(unittest.TestCase):
             SELECT %s,name,'https://example.org','price',status,due FROM (VALUES
             ('due','active',now()),('paused','paused',now()),
             ('future','active',now()+interval '1 hour')) AS cases(name,status,due)""",
+            (user,),
+        )
+        db.execute(
+            """INSERT INTO radar_private.monitor_keys
+        SELECT id,'gemini','gemini-test',vault.create_secret('test-key-only'),'groq','test-fallback',vault.create_secret('test-key-backup') FROM monitors WHERE user_id=%s""",
             (user,),
         )
         with (

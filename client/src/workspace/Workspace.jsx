@@ -265,6 +265,62 @@ function Login() {
   )
 }
 
+function AIFields({ item, fallback = false }) {
+  const prefix = fallback ? 'fallback_' : ''
+  const saved = item?.[prefix + 'provider']
+  const [provider, setProvider] = useState(
+    saved || (fallback ? 'groq' : 'gemini'),
+  )
+  const keepKey = provider === saved
+  return (
+    <fieldset className="monitorAI">
+      <legend>{fallback ? 'Fallback model' : 'Primary model'}</legend>
+      <div className="pair">
+        <label>
+          Provider
+          <select
+            name={prefix + 'provider'}
+            value={provider}
+            onChange={(e) => setProvider(e.target.value)}
+          >
+            <option value="gemini">Google Gemini</option>
+            <option value="groq">Groq</option>
+          </select>
+        </label>
+        <label>
+          Model ID
+          <input
+            key={provider}
+            required
+            name={prefix + 'model_name'}
+            maxLength={120}
+            spellCheck={false}
+            autoComplete="off"
+            defaultValue={keepKey ? item[prefix + 'model_name'] : ''}
+            placeholder="Enter model ID"
+          />
+        </label>
+      </div>
+      <label>
+        {keepKey ? 'Replace API key (optional)' : 'API key'}
+        <input
+          key={provider}
+          type="password"
+          required={!keepKey}
+          name={prefix + 'api_key'}
+          minLength={10}
+          maxLength={512}
+          autoComplete="new-password"
+          spellCheck={false}
+          placeholder={
+            keepKey ? 'Leave blank to keep the saved key' : 'Paste your API key'
+          }
+        />
+      </label>
+    </fieldset>
+  )
+}
+
 function Editor({ item, close, onSave }) {
   const dialog = useRef(null)
   const [busy, setBusy] = useState(false),
@@ -283,6 +339,10 @@ function Editor({ item, close, onSave }) {
       new FormData(e.currentTarget),
     )
     data.interval_mins = Number(data.interval_mins)
+    for (const field of ['api_key', 'fallback_api_key']) {
+      data[field] = data[field].trim()
+      if (!data[field]) delete data[field]
+    }
     if (replace) {
       if (Boolean(webhook) !== Boolean(secret)) {
         setError('Enter both the webhook URL and its signing secret.')
@@ -376,6 +436,12 @@ function Editor({ item, close, onSave }) {
             </select>
           </label>
         </div>
+        <AIFields item={item} />
+        <AIFields item={item} fallback />
+        <p className="modelInfo">
+          Keys are encrypted in Supabase Vault. If the primary request fails,
+          RADAR retries with your fallback. Both use your own quota.
+        </p>
         <details>
           <summary>
             Notifications <ChevronDown />
@@ -658,7 +724,9 @@ function Monitor({ item, update, edit, remove, version }) {
       } else if (kind === 'delete') {
         if (
           confirm(
-            'Delete this monitor and all its snapshots, checks and alerts?',
+            'Delete ' +
+              item.name +
+              ' and both saved API keys, snapshots, checks and alerts?',
           )
         ) {
           await api(path, 'DELETE')
@@ -689,15 +757,19 @@ function Monitor({ item, update, edit, remove, version }) {
             {active ? <Pause /> : <Play />}
             {active ? 'Pause' : 'Resume'}
           </button>
-          <button aria-label="Edit monitor" onClick={edit}>
-            <Settings2 />
+          <button
+            aria-label="Edit monitor"
+            disabled={!!run || pending}
+            onClick={edit}
+          >
+            <Settings2 /> Edit
           </button>
           <button
             aria-label="Delete monitor"
             disabled={!!run || pending}
             onClick={() => action('delete')}
           >
-            <Trash2 />
+            <Trash2 /> Delete
           </button>
         </div>
       </div>
@@ -729,6 +801,17 @@ function Monitor({ item, update, edit, remove, version }) {
       <div className="rule">
         <small>WATCH CONDITION</small>
         <p>{item.watch_condition}</p>
+        <div className="modelInfo">
+          {item.provider
+            ? (item.provider === 'groq' ? 'Groq' : 'Gemini') +
+              ' · ' +
+              item.model_name +
+              ' → ' +
+              (item.fallback_provider === 'groq' ? 'Groq' : 'Gemini') +
+              ' · ' +
+              item.fallback_model_name
+            : 'Edit this monitor to add your API keys and models.'}
+        </div>
       </div>
       <div className="row timing">
         <span>

@@ -3,10 +3,15 @@ import json
 import logging
 import time
 import uuid
+from contextlib import AsyncExitStack
+
+import httpx
 
 from agent.graph import get_graph
+from agent.llm import ModelFailure
 from agent.rag import PASSAGE_SIZE, index_snapshot
 from core.db import get_pool
+from core.monitor_ai import current_ai, monitor_ai
 
 
 async def claim(monitor_id=None, user_id=None):
@@ -19,6 +24,7 @@ async def claim(monitor_id=None, user_id=None):
             await conn.execute(
                 f"""
             SELECT * FROM monitors WHERE {predicate}
+            AND EXISTS (SELECT 1 FROM radar_private.monitor_keys k WHERE k.monitor_id=monitors.id)
             AND (locked_until IS NULL OR locked_until<=now())
             ORDER BY next_run_at LIMIT 1 FOR UPDATE SKIP LOCKED
         """,
@@ -85,12 +91,20 @@ async def _build_initial_state(monitor: dict, run_id: str) -> dict:
 
 
 async def execute(monitor, run_id):
+    async with AsyncExitStack() as context:
+        return await _execute(monitor, run_id, context)
+
+
+async def _execute(monitor, run_id, context):
     pending = None
     started = time.monotonic()
     state = {}
     status = "failed"
     try:
         async with asyncio.timeout(220):
+            await context.enter_async_context(
+                monitor_ai(monitor["id"], monitor["user_id"])
+            )
             state = await _build_initial_state(monitor, run_id)
             state["decision"] = None
             async for event in get_graph().astream_events(
@@ -130,6 +144,22 @@ async def execute(monitor, run_id):
             "Run %s failed (%s)", run_id, type(exc).__name__
         )
         state["decision_reason"] = f"Run failed ({type(exc).__name__})"
+        if isinstance(exc, ModelFailure):
+            state["decision_reason"] = str(exc)
+            state["llm_called"] = True
+        if isinstance(exc, httpx.HTTPStatusError) and exc.request.url.host in (
+            "api.groq.com",
+            "generativelanguage.googleapis.com",
+        ):
+            code = exc.response.status_code
+            hint = (
+                "Check the monitor API key and model."
+                if code in (400, 401, 403, 404)
+                else "Check the provider quota or retry later."
+            )
+            state["decision_reason"] = (
+                f"{current_ai.get().active.provider} HTTP {code}. {hint}"
+            )
     finally:
         async with get_pool().connection() as conn, conn.transaction():
             owned = await conn.execute(
@@ -172,6 +202,7 @@ async def execute(monitor, run_id):
                 )
     if (
         pending
+        and current_ai.get().active.provider == "gemini"
         and pending["substantive"]
         and len(state["clean_markdown"]) > PASSAGE_SIZE
     ):

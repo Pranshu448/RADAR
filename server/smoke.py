@@ -14,7 +14,6 @@ def sign_in(api):
         "SUPABASE_URL",
         "DATABASE_URL",
         "SUPABASE_JWKS_URL",
-        "GEMINI_API_KEY",
         "SUPABASE_PUBLISHABLE_KEY",
     )
     missing = [name for name in required if not env.get(name)]
@@ -68,6 +67,17 @@ def sign_in(api):
     print("Supabase login and API authorization passed.")
 
 
+def monitor_settings():
+    data = {}
+    for prefix, label in (("", "Primary"), ("fallback_", "Fallback")):
+        data[prefix + "provider"] = (
+            input(f"{label} provider (gemini or groq): ").strip().lower()
+        )
+        data[prefix + "model_name"] = input(f"{label} model ID: ").strip()
+        data[prefix + "api_key"] = getpass(f"{label} API key (hidden): ").strip()
+    return data
+
+
 def main():
     with httpx.Client(
         base_url="http://127.0.0.1:8000", trust_env=False, timeout=180
@@ -76,7 +86,7 @@ def main():
         sign_in(api)
         if (
             input(
-                "Create a temporary example.com monitor and use real Gemini quota? [y/N] "
+                "Create a temporary example.com monitor and use real model quota? [y/N] "
             )
             .strip()
             .lower()
@@ -87,6 +97,7 @@ def main():
             api.post(
                 "/v1/monitors",
                 json={
+                    **monitor_settings(),
                     "name": "RADAR smoke test",
                     "url": "https://example.com/",
                     "watch_condition": "Notify me when the example domain purpose changes.",

@@ -2,7 +2,9 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
 from agent.graph import init_graph
@@ -21,6 +23,9 @@ async def lifespan(app: FastAPI):
             await conn.execute("SELECT 1 FROM radar_private.cron_requests LIMIT 0")
             await conn.execute("SELECT indexed_model FROM snapshots LIMIT 0")
             await conn.execute("SELECT 1 FROM radar_private.page_chunks LIMIT 0")
+            await conn.execute(
+                "SELECT secret_id FROM radar_private.monitor_keys LIMIT 0"
+            )
         await init_graph()
         settings = get_settings()
         if settings.scheduler_enabled:
@@ -69,3 +74,19 @@ async def ready():
     except (OperationalError, TimeoutError) as exc:
         raise HTTPException(503, "Database temporarily unavailable") from exc
     return {"status": "ready"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # FastAPI normally echoes rejected input, potentially including a whole API key.
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [
+                {
+                    "msg": f"{error['loc'][-1] if error['loc'] else 'Request'}: {error['msg']}"
+                }
+                for error in exc.errors()
+            ]
+        },
+    )

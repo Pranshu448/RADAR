@@ -6,7 +6,7 @@ from unittest.mock import patch
 import httpx
 from fastapi.testclient import TestClient
 
-from smoke import sign_in
+from smoke import monitor_settings, sign_in
 
 URL = "https://example.com/careers"
 RULE = "Alert me only when a new Software Engineering (SWE) internship opens in India. Alert once per requisition ID, including when the same job is reposted or reworded."
@@ -48,6 +48,7 @@ def run_scenarios(api):
         api.post(
             "/v1/monitors",
             json={
+                **monitor_settings(),
                 "url": URL,
                 "name": "RADAR controlled careers test",
                 "watch_condition": RULE,

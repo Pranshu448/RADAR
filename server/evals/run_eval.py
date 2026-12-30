@@ -185,4 +185,19 @@ if __name__ == "__main__":
     parser.add_argument(
         "--live", action="store_true", help="Send fixtures to configured model APIs"
     )
-    asyncio.run(main(parser.parse_args().live))
+    live = parser.parse_args().live
+    if live:
+        from core.monitor_ai import Credentials, MonitorAI, current_ai
+        from routes.monitors import MonitorPatch
+        from smoke import monitor_settings
+
+        cfg = MonitorPatch(**monitor_settings())
+        current_ai.set(
+            Credentials(
+                MonitorAI(cfg.provider, cfg.model_name, cfg.api_key),
+                MonitorAI(
+                    cfg.fallback_provider, cfg.fallback_model_name, cfg.fallback_api_key
+                ),
+            )
+        )
+    asyncio.run(main(live))

@@ -854,3 +854,29 @@
   max-height: min(340px, 45vh);
   overflow: auto;
 }
+
+.rd .monitorAI {
+  margin: 22px 0 0;
+  padding: 0 14px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-width: 0;
+}
+.rd .monitorAI legend {
+  padding: 0 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.rd .monitorAI label {
+  min-width: 0;
+}
+.rd .monitorAI p,
+.rd .modelInfo {
+  color: var(--dim);
+  margin-top: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rd .detail .actions {
+  flex-wrap: wrap;
+}

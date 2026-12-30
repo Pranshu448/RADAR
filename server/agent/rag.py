@@ -1,14 +1,23 @@
 import asyncio
 import json
 import logging
+import re
+from collections import Counter
+from itertools import islice
+from math import sqrt
 
 import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from agent.llm import embed_text, invoke_structured_with_fallback
-from core.config import get_settings
+from agent.llm import (
+    EMBEDDING_MODEL,
+    embed_text,
+    embedding_key,
+    invoke_structured_with_fallback,
+)
 from core.db import get_pool
+from core.monitor_ai import current_ai
 
 PASSAGE_SIZE = 1800
 
@@ -33,10 +42,10 @@ def chunks(text):
 
 
 async def embed_batch(texts, model):
-    async with httpx.AsyncClient(timeout=25) as client:
+    async with httpx.AsyncClient(timeout=25, trust_env=False) as client:
         response = await client.post(
             f"https://generativelanguage.googleapis.com/v1beta/{model}:batchEmbedContents",
-            headers={"x-goog-api-key": get_settings().gemini_api_key},
+            headers={"x-goog-api-key": embedding_key()},
             json={
                 "requests": [
                     {
@@ -57,7 +66,7 @@ async def embed_batch(texts, model):
 
 
 async def index_snapshot(snapshot_id):
-    model = get_settings().gemini_embedding_model
+    model = EMBEDDING_MODEL
     async with get_pool().connection() as conn:
         row = await (
             await conn.execute(
@@ -108,6 +117,27 @@ async def index_snapshot(snapshot_id):
             )
 
 
+def lexical_matches(query, passages, limit):
+    """Rank passages locally by token cosine similarity without a second provider."""
+
+    def terms(text):
+        return Counter(re.findall(r"\w+", text.casefold()))
+
+    def norm(counts):
+        return sqrt(sum(n * n for n in counts.values())) or 1
+
+    target = terms(query)
+    denominator = norm(target)
+    scores = []
+    for i, text in enumerate(passages):
+        tokens = terms(text)
+        score = sum(target[t] * n for t, n in tokens.items()) / (
+            denominator * norm(tokens)
+        )
+        scores.append((i, score))
+    return sorted(scores, key=lambda pair: pair[1], reverse=True)[:limit]
+
+
 async def ask(monitor_id, user_id, question):
     async with get_pool().connection() as conn:
         snapshot = await (
@@ -123,7 +153,22 @@ async def ask(monitor_id, user_id, question):
     if len(snapshot["clean_markdown"]) <= PASSAGE_SIZE:
         evidence = {0: snapshot["clean_markdown"]}
     else:
-        evidence = await retrieve(snapshot, question)
+        evidence = None
+        if current_ai.get().active.provider == "gemini":
+            try:
+                evidence = await retrieve(snapshot, question)
+            except (
+                httpx.HTTPError,
+                ValueError,
+                KeyError,
+                IndexError,
+                TypeError,
+                HTTPException,
+            ):
+                pass
+        if not evidence:
+            parts = list(islice(chunks(snapshot["clean_markdown"]), 128))
+            evidence = {i: parts[i] for i, _ in lexical_matches(question, parts, 5)}
     answer, tokens = await invoke_structured_with_fallback(
         "qa",
         Answer,
@@ -146,13 +191,13 @@ async def ask(monitor_id, user_id, question):
 
 
 async def retrieve(snapshot, question):
-    if snapshot["indexed_model"] != get_settings().gemini_embedding_model:
+    if snapshot["indexed_model"] != EMBEDDING_MODEL:
         await index_snapshot(snapshot["id"])
     async with get_pool().connection() as conn:
         available = await (
             await conn.execute(
                 "SELECT 1 FROM snapshots WHERE id=%s AND indexed_model=%s",
-                (snapshot["id"], get_settings().gemini_embedding_model),
+                (snapshot["id"], EMBEDDING_MODEL),
             )
         ).fetchone()
     if not available:

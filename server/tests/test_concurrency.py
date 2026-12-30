@@ -28,11 +28,18 @@ class Concurrency(unittest.IsolatedAsyncioTestCase):
                 return await result.fetchall()
 
     async def create(self, count=1):
-        return await self.query(
+        rows = await self.query(
             """INSERT INTO monitors(user_id,name,url,watch_condition)
             SELECT %s,'Job','https://example.org','role' FROM generate_series(1,%s) RETURNING id""",
             (self.user, count),
         )
+
+        for row in rows:
+            await self.query(
+                "INSERT INTO radar_private.monitor_keys VALUES (%s,'gemini','gemini-test',vault.create_secret('test-key-only'),'groq','test-fallback',vault.create_secret('test-key-backup'))",
+                (row["id"],),
+            )
+        return rows
 
     async def test_manual_cron_race_and_stale_owner(self):
         mid = (await self.create())[0]["id"]
@@ -146,7 +153,10 @@ class Concurrency(unittest.IsolatedAsyncioTestCase):
                 return_value=(Answer(answer="$32", citations=[1]), 12),
             ) as generate,
         ):
-            result = await ask(mid, self.user, "Price?")
+            from core.monitor_ai import monitor_ai
+
+            async with monitor_ai(mid, self.user):
+                result = await ask(mid, self.user, "Price?")
             self.assertIn("$32", result["sources"][0]["excerpt"])
             prompt = generate.await_args.args[-1]
             self.assertLess(prompt.index('"1":'), prompt.index('"0":'))

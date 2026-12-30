@@ -1,10 +1,10 @@
 # ChangeRadar backend
 
-Run commands from server/ with Python 3.12. The legacy Node backend has been removed. Its JWTs and MongoDB records do not transfer to Supabase. The existing frontend still targets the legacy API.
+Run commands from server/ with Python 3.12. The legacy Node backend has been removed. Its JWTs and MongoDB records do not transfer to Supabase.
 
 ## Setup
 
-1. Apply [001](db/migrations/001_initial_schema.sql), [002](db/migrations/002_retrieval.sql), then [003](db/migrations/003_operations.sql) once in order. Existing installations should apply only missing migrations. Enable asymmetric JWT signing. Use a direct PostgreSQL connection or session pooler with a trusted backend role that can access all monitor rows and create tables in radar_private. Keep that schema outside exposed REST schemas.
+1. Apply [001](db/migrations/001_initial_schema.sql), [002](db/migrations/002_retrieval.sql), [003](db/migrations/003_operations.sql), then [004](db/migrations/004_monitor_keys.sql) once in order. Existing installations should apply only missing migrations. Enable asymmetric JWT signing. Use a direct PostgreSQL connection or session pooler with a trusted backend role that can access all monitor rows and create tables in radar_private. Keep that schema outside exposed REST schemas.
 2. Create the environment and edit the local configuration before starting.
 
 ```sh
@@ -13,7 +13,7 @@ python3.12 -m venv .venv
 cp -n .env.example .env
 ```
 
-Set the database URI, Supabase URLs, Gemini key and random cron secret. Clear unused optional credentials. Configure a verified sender for Resend. Keep embedding dimensionality at 768. Changing embedding models requires re-embedding existing alerts.
+Set the database URI, Supabase URLs and random cron secret. Clear unused optional credentials. Configure a verified sender for Resend. Keep embedding dimensionality at 768. Changing embedding models requires re-embedding existing alerts.
 
 ```sh
 .venv/bin/uvicorn main:app --port 8000
@@ -28,6 +28,12 @@ POST /v1/monitors accepts a body like
 ```json
 {
   "name": "Engineering internships",
+  "provider": "groq",
+  "model_name": "<primary-model-id>",
+  "api_key": "<primary-key>",
+  "fallback_provider": "gemini",
+  "fallback_model_name": "<fallback-model-id>",
+  "fallback_api_key": "<fallback-key>",
   "url": "https://example.org/jobs",
   "watch_condition": "Alert when a new software engineering internship opens in India",
   "interval_mins": 60,
@@ -35,6 +41,12 @@ POST /v1/monitors accepts a body like
   "notify_channels": {"email": "me@example.org"}
 }
 ```
+
+Each monitor requires two user-supplied key and model pairs. Each pair may use Gemini or Groq. A failed generation switches the rest of the check or question to the fallback. Each new run starts with the primary. Use Gemini IDs without the models/ prefix. Groq models must support tool calling. Providers validate credentials and model access on first use. A baseline alone does not verify the key. Generation never falls back to server keys. The live benchmark prompts for both pairs.
+
+Apply 004 to a Vault-enabled Supabase database before starting the new API, then deploy the dashboard. Existing monitors without credentials need editing before they can run. Keep Vault and radar_private inaccessible to browser roles. The API stores keys in Vault and can decrypt them to make requests. Use HTTPS and keep request bodies and database bind parameters out of logs. Monitor responses expose only provider and model. PATCH /v1/monitors/{id} accepts either key or model independently. Omit a key to keep it. Changing provider requires both fields. DELETE removes both Vault secrets and monitor history. This does not revoke the key at the provider.
+
+Gemini uses the active user key for fixed-format 768-dimensional embeddings with local text retrieval if unavailable. Groq uses local token cosine ranking for up to 128 passages and the most recent 100 alerts, then the chosen model for verification and answers. Switching providers can send historical alert excerpts and page content to the new provider.
 
 Optional channels include discord_webhook (URL) and webhook (object with url and secret of at least 16 characters). Use HTTPS for delivery. The webhook signature is the lowercase hex HMAC-SHA256 of the raw JSON bytes under X-ChangeRadar-Signature. Channel reads show configured flags. PATCH replaces the entire channel object when supplied. js_render sends the page URL to Jina Reader. Changed text goes to configured model providers. The verifier sees the first 12,000 characters of a diff.
 
@@ -86,7 +98,7 @@ Build from server/ with `docker build -t radar-api .` and run with `docker run -
 
 ## Tests and evaluation
 
-Run `python -m unittest discover -s tests -v` in the environment. For integration coverage create a disposable PostgreSQL cluster with pgvector available. Run tests/bootstrap.sql once and all three migrations, then set DATABASE_URL and RADAR_TEST_DB to the same isolated test DSN. Supply dummy Supabase URLs, a dummy Gemini key and a random internal secret. Never use a production database. External calls are mocked. The tests use real PostgreSQL locks, pgvector, LangGraph and FastAPI.
+Run `python -m unittest discover -s tests -v` in the environment. For integration coverage create a disposable PostgreSQL cluster with pgvector available. Run tests/bootstrap.sql and tests/test_vault.sql once on the disposable database only, followed by all four migrations, then set DATABASE_URL and RADAR_TEST_DB to the same isolated test DSN. Supply dummy Supabase URLs, and a random internal secret. Never use a production database. External calls are mocked. The tests use real PostgreSQL locks, pgvector, LangGraph and FastAPI.
 
 Run `python -m evals.run_eval` for 40 offline cases. The harness uses production HTML extraction, normalization, diffing, graph nodes and conditional routing. The offline model uses lexical rules and approximates tokens by character counts. It never reads expected labels when making decisions. Run `python -m evals.run_eval --live` to send the synthetic cases to configured providers and use actual generation usage. Both modes supply up to three prior alerts directly and replace notification delivery with a dry run. Retrieval and persistence are tested separately. The baseline compares both complete normalized pages without gating, classification or history. False-alert suppression is TN / (TN + FP). Negative token reduction means the agent used more tokens. The small synthetic corpus is a regression aid, not a production cost forecast.
 

@@ -1,19 +1,21 @@
 import asyncio
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
+from agent.llm import ModelFailure
 from agent.rag import ask
 from agent.runner import claim, execute
 from core.auth import get_current_user_id
 from core.db import get_pool
+from core.monitor_ai import monitor_ai, save_ai
 from core.ssrf import SSRFError, resolve_public
 from notifier.highlights import matched_stories
 
@@ -33,7 +35,42 @@ class Channels(BaseModel):
     webhook: Webhook | None = None
 
 
+Provider = Literal["gemini", "groq"]
+ModelName = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=120,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$",
+    ),
+]
+Key = Annotated[SecretStr, Field(min_length=10, max_length=512)]
+
+
 class MonitorPatch(BaseModel):
+    provider: Provider | None = None
+    model_name: ModelName | None = None
+    api_key: Key | None = None
+    fallback_provider: Provider | None = None
+    fallback_model_name: ModelName | None = None
+    fallback_api_key: Key | None = None
+
+    @field_validator("api_key", "fallback_api_key")
+    @classmethod
+    def valid_key(cls, key):
+        if key is not None and not all(
+            33 <= ord(c) <= 126 for c in key.get_secret_value()
+        ):
+            raise ValueError("Use an API key without whitespace.")
+        return key
+
+    @field_validator("model_name", "fallback_model_name")
+    @classmethod
+    def valid_model(cls, value):
+        if value and value.startswith(("AIza", "gsk_", "sk-")):
+            raise ValueError("Enter a model ID, not an API key.")
+        return value
+
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str | None = Field(None, min_length=1, max_length=200)
     watch_condition: str | None = Field(None, min_length=1, max_length=4000)
@@ -44,13 +81,29 @@ class MonitorPatch(BaseModel):
 
 
 class MonitorCreate(MonitorPatch):
+    provider: Provider
+    model_name: ModelName
+    api_key: Key
+    fallback_provider: Provider
+    fallback_model_name: ModelName
+    fallback_api_key: Key
     name: str = Field(min_length=1, max_length=200)
     url: str = Field(max_length=4096)
     watch_condition: str = Field(min_length=1, max_length=4000)
 
 
 async def fields(payload):
-    data = payload.model_dump(exclude_none=True)
+    data = payload.model_dump(
+        exclude_none=True,
+        exclude={
+            "provider",
+            "model_name",
+            "api_key",
+            "fallback_provider",
+            "fallback_model_name",
+            "fallback_api_key",
+        },
+    )
     channels = data.get("notify_channels", {})
     for url in (
         data.get("url"),
@@ -81,16 +134,15 @@ async def create_monitor(
     await limit_requests(user_id, "create")
     data = await fields(payload)
     data["user_id"] = user_id
-    async with get_pool().connection() as conn:
-        # Keys come exclusively from the validated model.
-        return public_monitor(
-            await (
-                await conn.execute(
-                    f"INSERT INTO monitors ({','.join(data)}) VALUES ({','.join(['%s'] * len(data))}) RETURNING *",
-                    tuple(data.values()),
-                )
-            ).fetchone()
-        )
+    async with get_pool().connection() as conn, conn.transaction():
+        row = await (
+            await conn.execute(
+                f"INSERT INTO monitors ({','.join(data)}) VALUES ({','.join(['%s'] * len(data))}) RETURNING *",
+                tuple(data.values()),
+            )
+        ).fetchone()
+        row.update(await save_ai(conn, row["id"], payload))
+        return public_monitor(row)
 
 
 @router.get("")
@@ -98,7 +150,7 @@ async def list_monitors(user_id: str = Depends(get_current_user_id)):
     async with get_pool().connection() as conn:
         rows = await (
             await conn.execute(
-                """SELECT m.*,stats.* FROM monitors m LEFT JOIN LATERAL
+                """SELECT m.*,k.provider,k.model_name,k.fallback_provider,k.fallback_model_name,stats.* FROM monitors m LEFT JOIN radar_private.monitor_keys k ON k.monitor_id=m.id LEFT JOIN LATERAL
             (SELECT count(*) checks,count(*) FILTER(WHERE NOT llm_called AND status='completed') skipped,
             sum(tokens_used) tokens_used,(array_agg(decision ORDER BY created_at DESC))[1] latest_decision
             FROM check_runs WHERE monitor_id=m.id) stats ON true WHERE user_id=%s ORDER BY created_at DESC""",
@@ -114,7 +166,7 @@ async def detail(monitor_id: UUID, user_id: str = Depends(get_current_user_id)):
         return public_monitor(
             await (
                 await conn.execute(
-                    "SELECT * FROM monitors WHERE id=%s AND user_id=%s",
+                    """SELECT m.*,k.provider,k.model_name,k.fallback_provider,k.fallback_model_name FROM monitors m LEFT JOIN radar_private.monitor_keys k ON k.monitor_id=m.id WHERE m.id=%s AND m.user_id=%s""",
                     (monitor_id, user_id),
                 )
             ).fetchone()
@@ -126,25 +178,44 @@ async def update(
     monitor_id: UUID, payload: MonitorPatch, user_id: str = Depends(get_current_user_id)
 ):
     data = await fields(payload)
-    if not data:
+    if not data and not (
+        payload.api_key
+        or payload.provider
+        or payload.model_name
+        or payload.fallback_provider
+        or payload.fallback_model_name
+        or payload.fallback_api_key
+    ):
         raise HTTPException(422, "No updates")
-    assignments = ",".join(f"{key}=%s" for key in data)
+    assignments = "updated_at=now()" + "".join(f",{key}=%s" for key in data)
     values = list(data.values())
     if "interval_mins" in data:
         # Preserve an already due check, otherwise apply the new cadence from the last claim.
         assignments += """,next_run_at=CASE WHEN next_run_at<=now() THEN next_run_at
             ELSE next_run_at+make_interval(mins=>%s-interval_mins) END"""
         values.append(data["interval_mins"])
-    async with get_pool().connection() as conn:
-        return public_monitor(
-            await (
+    async with get_pool().connection() as conn, conn.transaction():
+        row = await (
+            await conn.execute(
+                f"""UPDATE monitors SET {assignments}
+            WHERE id=%s AND user_id=%s AND (locked_until IS NULL OR locked_until<=now()) RETURNING *""",
+                (*values, monitor_id, user_id),
+            )
+        ).fetchone()
+        if not row:
+            exists = await (
                 await conn.execute(
-                    f"""UPDATE monitors SET {assignments},updated_at=now()
-            WHERE id=%s AND user_id=%s RETURNING *""",
-                    (*values, monitor_id, user_id),
+                    "SELECT 1 FROM monitors WHERE id=%s AND user_id=%s",
+                    (monitor_id, user_id),
                 )
             ).fetchone()
-        )
+            if exists:
+                raise HTTPException(
+                    409, "Wait for the current check to finish before editing."
+                )
+            raise HTTPException(404, "Monitor not found")
+        row.update(await save_ai(conn, monitor_id, payload))
+        return public_monitor(row)
 
 
 @router.delete("/{monitor_id}", status_code=204)
@@ -213,7 +284,9 @@ async def start(monitor_id, user_id):
         raise HTTPException(429, "Manual capacity reached")
     job = await claim(monitor_id, user_id)
     if not job:
-        await detail(monitor_id, user_id)
+        monitor = await detail(monitor_id, user_id)
+        if not monitor["provider"]:
+            raise HTTPException(409, "Edit this monitor to add your model and API key.")
         raise HTTPException(409, "Monitor busy")
     task = asyncio.create_task(execute(*job))
     tasks.add(task)
@@ -310,7 +383,10 @@ async def ask_monitor(
     await detail(monitor_id, user_id)
     await limit_requests(user_id, "ask")
     try:
-        return await ask(monitor_id, user_id, payload.question)
+        async with monitor_ai(monitor_id, user_id):
+            return await ask(monitor_id, user_id, payload.question)
+    except ModelFailure as exc:
+        raise HTTPException(502, str(exc)) from None
     except httpx.HTTPError as exc:
         provider = "Groq" if exc.request.url.host == "api.groq.com" else "Gemini"
         stage = "embedding" if "embedContent" in exc.request.url.path else "generation"

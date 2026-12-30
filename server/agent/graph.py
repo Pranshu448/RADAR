@@ -7,8 +7,10 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 
 from agent.llm import embed_text, invoke_structured_with_fallback
+from agent.rag import lexical_matches
 from agent.state import ClassifierOutput, MonitorRunState, VerifierOutput
 from core.db import get_pool
+from core.monitor_ai import current_ai
 from core.ssrf import ResponseError, SSRFError
 from fetcher.tiered_fetcher import fetch_page
 from notifier.dispatcher import dispatch_alert
@@ -218,12 +220,20 @@ async def semantic_verifier_node(state: MonitorRunState) -> dict:
     }
 
 
+async def optional_vector(text):
+    if current_ai.get().active.provider != "gemini":
+        return None
+    try:
+        return json.dumps(await embed_text(text), allow_nan=False)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
 async def notifier_node(state: MonitorRunState) -> dict:
     t0 = time.perf_counter()
-    embedding = await embed_text(
+    vec_literal = await optional_vector(
         f"{state.get('alert_summary', '')}\n{state.get('matched_excerpt', '')}"
     )
-    vec_literal = "[" + ",".join(f"{x:.6f}" for x in embedding) + "]"
 
     # Reserve before sending. Replaying the same run must not resend webhooks.
     async with get_pool().connection() as conn:
@@ -338,17 +348,37 @@ def get_graph():
 
 
 async def similar_alerts(state):
-    embedding = await embed_text(state["unified_diff"][:4000])
-    vec_literal = "[" + ",".join(f"{x:.6f}" for x in embedding) + "]"
-
-    pool = get_pool()
-    async with pool.connection() as conn, conn.cursor() as cur:
-        await cur.execute(
-            "SELECT id, summary, matched_excerpt, created_at, similarity "
-            "FROM match_past_alerts(%s::uuid, %s::vector, 3)",
-            (state["monitor_id"], vec_literal),
+    # Include earlier Groq alerts without vectors after a switch to Gemini.
+    vector = await optional_vector(state["unified_diff"][:4000])
+    past_alerts = []
+    if vector:
+        async with get_pool().connection() as conn:
+            past_alerts = await (
+                await conn.execute(
+                    "SELECT summary, matched_excerpt, created_at, similarity "
+                    "FROM match_past_alerts(%s::uuid, %s::vector, 3)",
+                    (state["monitor_id"], vector),
+                )
+            ).fetchall()
+    async with get_pool().connection() as conn:
+        rows = await (
+            await conn.execute(
+                """SELECT summary,matched_excerpt,created_at FROM alerts
+            WHERE monitor_id=%s AND (%s OR embedding IS NULL)
+            ORDER BY created_at DESC LIMIT 100""",
+                (state["monitor_id"], not vector),
+            )
+        ).fetchall()
+    if rows:
+        ranked = lexical_matches(
+            state["unified_diff"][:4000],
+            [row["summary"] + " " + (row["matched_excerpt"] or "") for row in rows],
+            3,
         )
-        past_alerts = await cur.fetchall()
+        past_alerts.extend(dict(rows[i], similarity=score) for i, score in ranked)
+        past_alerts = sorted(
+            past_alerts, key=lambda row: row["similarity"], reverse=True
+        )[:3]
 
     past_alerts_clean = [
         {

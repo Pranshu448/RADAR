@@ -4,14 +4,24 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
+from pydantic import SecretStr
 
-from agent.llm import invoke_structured_with_fallback
+from agent.llm import ModelFailure, invoke_structured_with_fallback
 from agent.state import ClassifierOutput
+from core.monitor_ai import Credentials, MonitorAI, current_ai
 from core.ssrf import SSRFError, resolve_public
 from fetcher.tiered_fetcher import _safe_get, extract_content, normalize_markdown
 
 
 class Core(unittest.IsolatedAsyncioTestCase):
+    def credentials(self):
+        current_ai.set(
+            Credentials(
+                MonitorAI("gemini", "first", SecretStr("primary")),
+                MonitorAI("groq", "second", SecretStr("backup")),
+            )
+        )
+
     async def test_private_ranges(self):
         for url in [
             "ftp://example.com",
@@ -70,20 +80,20 @@ class Core(unittest.IsolatedAsyncioTestCase):
                 json={"choices": [{"message": message}], "usage": {"total_tokens": 31}},
             ),
         ]
-        settings = SimpleNamespace(
-            gemini_api_key="test",
-            gemini_classifier_model="test",
-            groq_api_key="test",
-            groq_fallback_model="test",
-        )
-        with (
-            patch("agent.llm.get_settings", return_value=settings),
-            patch.object(httpx.AsyncClient, "post", side_effect=responses),
-        ):
+        self.credentials()
+        with patch.object(httpx.AsyncClient, "post", side_effect=responses) as post:
             result, tokens = await invoke_structured_with_fallback(
                 "classifier", ClassifierOutput, "classify", "new"
             )
             self.assertEqual(tokens, 31)
+            self.assertEqual(
+                post.await_args_list[0].kwargs["headers"]["x-goog-api-key"], "primary"
+            )
+            self.assertIn("/first:", post.await_args_list[0].args[0])
+            self.assertEqual(post.await_args.kwargs["json"]["model"], "second")
+            self.assertEqual(
+                post.await_args.kwargs["headers"]["Authorization"], "Bearer backup"
+            )
             self.assertEqual(result.classification, "content_change")
 
     async def test_webhook_signature_and_channel_failure(self):
@@ -177,12 +187,6 @@ class Core(unittest.IsolatedAsyncioTestCase):
     async def test_generation_outage_fallback(self):
         from agent.rag import Answer
 
-        settings = SimpleNamespace(
-            gemini_api_key="test",
-            gemini_verifier_model="test",
-            groq_api_key="backup",
-            groq_fallback_model="backup",
-        )
         req = httpx.Request("POST", "https://example.org")
         msg = {
             "tool_calls": [
@@ -198,27 +202,27 @@ class Core(unittest.IsolatedAsyncioTestCase):
             request=req,
             json={"choices": [{"message": msg}], "usage": {"total_tokens": 37}},
         )
-        with patch("agent.llm.get_settings", return_value=settings):
-            for outage in [
-                httpx.Response(503, request=req),
-                httpx.ReadTimeout("timeout"),
-            ]:
-                with patch.object(
-                    httpx.AsyncClient, "post", side_effect=[outage, backup]
-                ) as post:
-                    answer, tokens = await invoke_structured_with_fallback(
-                        "qa", Answer, "answer", "test"
-                    )
-                    self.assertEqual((answer.citations, tokens), ([0], 37))
-                    self.assertIn("api.groq.com", post.await_args.args[0])
+        for outage in [
+            httpx.Response(503, request=req),
+            httpx.ReadTimeout("timeout"),
+            httpx.Response(401, request=req),
+        ]:
+            self.credentials()
             with patch.object(
-                httpx.AsyncClient, "post", return_value=httpx.Response(401, request=req)
+                httpx.AsyncClient, "post", side_effect=[outage, backup]
             ) as post:
-                with self.assertRaises(httpx.HTTPStatusError):
-                    await invoke_structured_with_fallback(
-                        "qa", Answer, "answer", "test"
-                    )
-                post.assert_awaited_once()
+                answer, tokens = await invoke_structured_with_fallback(
+                    "qa", Answer, "answer", "test"
+                )
+                self.assertEqual((answer.citations, tokens), ([0], 37))
+                self.assertIn("api.groq.com", post.await_args.args[0])
+        self.credentials()
+        with patch.object(
+            httpx.AsyncClient, "post", return_value=httpx.Response(401, request=req)
+        ) as post:
+            with self.assertRaisesRegex(ModelFailure, "API keys"):
+                await invoke_structured_with_fallback("qa", Answer, "answer", "test")
+            self.assertEqual(post.await_count, 2)
 
     async def test_gzip_limits(self):
         import gzip
