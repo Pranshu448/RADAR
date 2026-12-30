@@ -707,6 +707,41 @@
   gap: 28px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .topnav a,
+  .nav-actions .ghost-button {
+    position: relative;
+    transition: color 180ms ease, transform 140ms ease;
+  }
+
+  .topnav a::after,
+  .nav-actions .ghost-button::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -5px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #94beff, #cf92ff);
+    transform: scaleX(0);
+    transition: transform 220ms ease;
+  }
+
+  .topnav a:is(:hover, :focus-visible, :active)::after,
+  .nav-actions .ghost-button:is(:hover, :focus-visible, :active)::after {
+    transform: scaleX(1);
+  }
+
+  .topnav a:active,
+  .nav-actions .ghost-button:active {
+    transform: scale(0.94);
+    transition-duration: 70ms;
+  }
+}
+
 .topnav a,
 .secondary-link {
   color: rgba(228, 226, 255, 0.78);

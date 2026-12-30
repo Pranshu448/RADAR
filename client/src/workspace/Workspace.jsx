@@ -8,7 +8,8 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Globe,
+  Copy,
+  PanelLeft,
   Activity,
   Bell,
   MessageSquareText,
@@ -20,7 +21,7 @@ import {
   X,
   ChevronDown,
   Clock,
-  ScanLine,
+  Cpu,
   Send,
   Check,
   LoaderCircle,
@@ -30,7 +31,13 @@ import {
 import { api, stream, supabase } from './api'
 import Scope from './Scope'
 import { ChangeReport, RawDiff } from './ChangeReport'
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
+import { Fold, Grid, RunButton } from './Motion'
+import '@fontsource-variable/jetbrains-mono'
 import './workspace.css'
+import './dashboard.css'
+
+const glide = { type: 'spring', stiffness: 500, damping: 35 }
 
 const when = (value) =>
   value
@@ -495,7 +502,7 @@ function Editor({ item, close, onSave }) {
 
 function duration(ms) {
   if (ms == null) return 'In progress'
-  return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s'
+  return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + 's'
 }
 
 function Trace({ events }) {
@@ -530,7 +537,76 @@ function Trace({ events }) {
     </div>
   )
 }
-function History({ item, type, version }) {
+function TimelineEntry({ record: r, alert, first }) {
+  const failed = r.status === 'failed' || r.decision === 'FETCH_FAILED'
+  const hit = alert || r.decision === 'TRIGGER'
+  const status = failed
+    ? 'Failed'
+    : hit
+      ? 'Alert triggered'
+      : labels[r.decision] || r.status
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.23 }}
+      className={'event ' + (failed ? 'bad' : hit ? 'hit' : '')}
+    >
+      <Fold
+        initial={first || alert}
+        className="eventHead"
+        label={
+          <>
+            <span className="eventTitle">{status}</span>
+            {r.confidence != null && (
+              <span className="confidence mono">
+                {Math.round(r.confidence * 100)}% confidence
+              </span>
+            )}
+            <span className="eventMetrics mono">
+              <time
+                dateTime={r.created_at}
+                title={new Date(r.created_at).toLocaleString()}
+              >
+                {when(r.created_at)}
+              </time>
+              {!alert && (
+                <>
+                  <span>{duration(r.latency_ms)}</span>
+                  <span>{(r.tokens_used ?? 0).toLocaleString()} tok</span>
+                </>
+              )}
+            </span>
+          </>
+        }
+      >
+        <div className="eventBody">
+          {r.summary || r.matched_excerpt || r.stories?.length ? (
+            <ChangeReport record={r} />
+          ) : (
+            <p>{r.decision_reason}</p>
+          )}
+          {!alert && (
+            <>
+              <Fold
+                label={
+                  (r.trigger_type === 'cron' ? 'Scheduled' : 'Manual') +
+                  ' check details'
+                }
+              >
+                {r.summary && <p>{r.decision_reason}</p>}
+                <Trace events={r.trace_json || []} />
+              </Fold>
+              <RawDiff text={r.diff_text} />
+            </>
+          )}
+        </div>
+      </Fold>
+    </motion.article>
+  )
+}
+
+function History({ item, type, version, setCounts }) {
   const [rows, setRows] = useState([]),
     [cursor, setCursor] = useState(null),
     [loading, setLoading] = useState(true),
@@ -569,45 +645,35 @@ function History({ item, type, version }) {
       c.abort()
     }
   }, [load, version])
+  useEffect(() => {
+    if (loading || error) return
+    const alerts =
+      type === 'alerts'
+        ? rows.length
+        : rows.filter((row) => row.summary || row.decision === 'TRIGGER').length
+    setCounts((previous) => {
+      if (previous?.version === version && previous.exact && cursor)
+        return previous
+      return {
+        version,
+        exact: !cursor,
+        value: cursor
+          ? Math.max(alerts, previous?.version === version ? previous.value : 0)
+          : alerts,
+      }
+    })
+  }, [rows, loading, error, cursor, type, setCounts, version])
   return (
     <div className="history">
       <ErrorNote message={error} />
-      {rows.map((r) =>
-        type === 'alerts' ? (
-          <article key={r.id}>
-            <small>{when(r.created_at)}</small>
-            <ChangeReport record={r} />
-          </article>
-        ) : (
-          <details key={r.id}>
-            <summary>
-              <span className={'decision ' + r.decision}>
-                {r.status === 'failed'
-                  ? 'Failed'
-                  : labels[r.decision] || r.status}
-              </span>
-              <span>{when(r.created_at)}</span>
-              <ChevronDown />
-            </summary>
-            {r.summary ? (
-              <ChangeReport record={r} />
-            ) : (
-              <p>{r.decision_reason}</p>
-            )}
-            <details className="reportDetails">
-              <summary>
-                {r.trigger_type === 'cron' ? 'Scheduled' : 'Manual'} check ·{' '}
-                {duration(r.latency_ms)} ·{' '}
-                {(r.tokens_used ?? 0).toLocaleString()} tokens
-                <ChevronDown />
-              </summary>
-              {r.summary && <p>{r.decision_reason}</p>}
-              <Trace events={r.trace_json} />
-            </details>
-            <RawDiff text={r.diff_text} />
-          </details>
-        ),
-      )}
+      {rows.map((r, i) => (
+        <TimelineEntry
+          key={r.id}
+          record={r}
+          first={i === 0}
+          alert={type === 'alerts'}
+        />
+      ))}
       {loading ? (
         <p>Loading…</p>
       ) : !rows.length && !error ? (
@@ -677,7 +743,15 @@ function Ask({ item }) {
     </form>
   )
 }
-function Monitor({ item, update, edit, remove, version }) {
+function Monitor({ item, update, edit, remove, version, notify }) {
+  const [counts, setCounts] = useState(null)
+  const [outcome, setOutcome] = useState('')
+  const [starting, setStarting] = useState(false)
+  useEffect(() => {
+    if (!outcome) return
+    const timer = setTimeout(() => setOutcome(''), 650)
+    return () => clearTimeout(timer)
+  }, [outcome])
   const [tab, setTab] = useState('runs'),
     [events, setEvents] = useState([]),
     [error, setError] = useState(''),
@@ -691,6 +765,11 @@ function Monitor({ item, update, edit, remove, version }) {
     stream(id, run, c.signal, (event) => {
       setEvents((prev) => [...prev, event])
       if (event.type === 'decision_ready') {
+        setOutcome(
+          event.status === 'failed' || event.decision === 'FETCH_FAILED'
+            ? 'Failed'
+            : 'Done',
+        )
         setRun(null)
         update()
       }
@@ -713,6 +792,7 @@ function Monitor({ item, update, edit, remove, version }) {
         await update()
       }
       if (kind === 'run' || kind === 'render') {
+        setStarting(true)
         const key =
           interrupted ||
           item.active_run ||
@@ -730,59 +810,94 @@ function Monitor({ item, update, edit, remove, version }) {
           )
         ) {
           await api(path, 'DELETE')
+          notify('Monitor deleted')
           remove()
         }
       } else {
         await api(path, 'PATCH', {
           status: item.status === 'active' ? 'paused' : 'active',
         })
+        notify(item.status === 'active' ? 'Monitor paused' : 'Monitor resumed')
         update()
       }
     } catch (e) {
       setError(e.message)
     } finally {
+      setStarting(false)
       setPending(false)
     }
   }
-  const last = events.at(-1),
-    active = item.status === 'active'
+  const active = item.status === 'active'
+  const busy = !!run || starting
   return (
-    <section className="panel detail">
-      <div className="row">
-        <span className={active ? 'live' : 'paused'}>
-          {active ? 'Active' : 'Paused'}
-        </span>
-        <div className="actions">
+    <section className="detail">
+      <div className="monitorHead flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-auto">
+          <div className="flex items-center gap-3">
+            <h2>{item.name}</h2>
+            <span className={'state ' + (active ? 'live' : 'paused')}>
+              {active ? 'Active' : 'Paused'}
+            </span>
+          </div>
+          <div className="address flex items-center gap-2">
+            <a
+              className="mono min-w-0"
+              title={item.url}
+              href={item.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span className="truncate">{item.url}</span>
+              <ExternalLink />
+            </a>
+            <button
+              aria-label="Copy URL"
+              title="Copy URL"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(item.url)
+                  notify('URL copied')
+                } catch {
+                  notify('Could not copy URL')
+                }
+              }}
+            >
+              <Copy />
+            </button>
+          </div>
+        </div>
+        <div className="actions flex-wrap">
           <button disabled={pending} onClick={() => action('toggle')}>
             {active ? <Pause /> : <Play />}
             {active ? 'Pause' : 'Resume'}
           </button>
           <button
             aria-label="Edit monitor"
-            disabled={!!run || pending}
+            disabled={busy || pending}
             onClick={edit}
           >
-            <Settings2 /> Edit
+            <Settings2 />
+            Edit
           </button>
           <button
+            className="danger"
             aria-label="Delete monitor"
-            disabled={!!run || pending}
+            disabled={busy || pending}
             onClick={() => action('delete')}
           >
-            <Trash2 /> Delete
+            <Trash2 />
+            Delete
           </button>
+          <RunButton
+            busy={busy}
+            outcome={outcome}
+            reconnect={interrupted || item.active_run}
+            disabled={busy || pending}
+            onClick={() => action('run')}
+          />
         </div>
+        {busy && <div className="beam" />}
       </div>
-      <h2>{item.name}</h2>
-      <a
-        className="url"
-        title={item.url}
-        href={item.url}
-        target="_blank"
-        rel="noreferrer"
-      >
-        <span>{item.url}</span> <ExternalLink />
-      </a>
       {item.fetch_mode === 'http' &&
         /^https?:\/\/atoz\.amazon\/[^?]*jobs\/search/i.test(item.url) && (
           <div className="renderNotice">
@@ -798,53 +913,37 @@ function Monitor({ item, update, edit, remove, version }) {
             </button>
           </div>
         )}
+
       <div className="rule">
-        <small>WATCH CONDITION</small>
+        <small>Watch condition</small>
         <p>{item.watch_condition}</p>
-        <div className="modelInfo">
-          {item.provider
-            ? (item.provider === 'groq' ? 'Groq' : 'Gemini') +
-              ' · ' +
-              item.model_name +
-              ' → ' +
-              (item.fallback_provider === 'groq' ? 'Groq' : 'Gemini') +
-              ' · ' +
-              item.fallback_model_name
-            : 'Edit this monitor to add your API keys and models.'}
-        </div>
-      </div>
-      <div className="row timing">
-        <span>
-          <Clock />
-          Every {cadence(item.interval_mins)}
-          {active ? ' · Next due ' + when(item.next_run_at) : ''}
-        </span>
-        <button
-          className="primary"
-          disabled={!!run || pending}
-          onClick={() => action('run')}
-        >
-          <Play />
-          {run
-            ? 'Checking…'
-            : interrupted || item.active_run
-              ? 'Reconnect'
-              : 'Run check'}
-        </button>
-      </div>
-      <ErrorNote message={error} />
-      {events.length > 0 && (
-        <div className="result" aria-live="polite">
-          <Trace events={events} />
-          {last.type === 'decision_ready' && (
-            <p>
-              {last.status === 'failed' ? 'Failed' : labels[last.decision]} ·{' '}
-              {last.tokens_used} tokens — {last.reason}
-            </p>
+        <div className="meta mono flex flex-wrap items-center gap-2">
+          <span>
+            <Clock />
+            Every {cadence(item.interval_mins)}
+          </span>
+          {item.provider ? (
+            <span title={item.provider + ' → ' + item.fallback_provider}>
+              <Cpu />
+              {item.model_name}
+              <ArrowRight />
+              {item.fallback_model_name}
+            </span>
+          ) : (
+            'Edit this monitor to add your API keys and models.'
+          )}
+          {active && (
+            <time className="ml-auto">Next due {when(item.next_run_at)}</time>
           )}
         </div>
+      </div>
+      <ErrorNote message={error} />
+      {events.length > 0 && (busy || interrupted) && (
+        <div aria-live="polite">
+          <Trace events={events} />
+        </div>
       )}
-      <nav>
+      <nav aria-label="Monitor views">
         {[
           ['runs', Activity, 'Checks'],
           ['alerts', Bell, 'Alerts'],
@@ -857,18 +956,87 @@ function Monitor({ item, update, edit, remove, version }) {
           >
             <Icon />
             {title}
+            {key === 'runs' && (
+              <span className="count">{item.checks ?? 0}</span>
+            )}
+            {key === 'alerts' && counts && (
+              <span className="count">
+                {counts.value}
+                {!counts.exact ? ' +' : ''}
+              </span>
+            )}
+            {tab === key && <motion.i layoutId="view" transition={glide} />}
           </button>
         ))}
       </nav>
       {tab === 'ask' ? (
         <Ask item={item} />
       ) : (
-        <History key={tab} type={tab} item={item} version={version} />
+        <History
+          setCounts={setCounts}
+          key={tab}
+          type={tab}
+          item={item}
+          version={version}
+        />
       )}
     </section>
   )
 }
+function failed(m) {
+  return (
+    !m.active_run &&
+    (m.latest_decision === 'FETCH_FAILED' ||
+      (m.checks > 0 && !m.latest_decision))
+  )
+}
+function RelativeTime({ value }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
+  const minutes = Math.floor((now - Date.parse(value)) / 60000)
+  return (
+    <time className="mono" title={'Updated ' + when(value)}>
+      {minutes < 1
+        ? 'now'
+        : minutes < 60
+          ? minutes + 'm ago'
+          : minutes < 1440
+            ? Math.floor(minutes / 60) + 'h ago'
+            : Math.floor(minutes / 1440) + 'd ago'}
+    </time>
+  )
+}
+
 function Dashboard({ session }) {
+  const [filter, setFilter] = useState('All')
+  const [rail, setRail] = useState(false)
+  const [toast, setToast] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const search = useRef(null)
+  function notify(message) {
+    setToast({ message, id: Date.now() })
+  }
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 2400)
+    return () => clearTimeout(timer)
+  }, [toast])
+  useEffect(() => {
+    function shortcut(e) {
+      if (document.querySelector('dialog[open]')) return
+      if (e.key === 'Escape') setRail(false)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setRail(true)
+        requestAnimationFrame(() => search.current?.focus())
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
   const [items, setItems] = useState(null),
     [selected, setSelected] = useState(''),
     [query, setQuery] = useState(''),
@@ -897,21 +1065,71 @@ function Dashboard({ session }) {
       window.removeEventListener('focus', refresh)
     }
   }, [refresh])
-  const visible = (items || []).filter((m) =>
-    (m.name + ' ' + m.url).toLowerCase().includes(query.toLowerCase()),
+  const visible = (items || []).filter(
+    (m) =>
+      (filter === 'All' ||
+        (filter === 'Failed'
+          ? failed(m)
+          : m.status === filter.toLowerCase())) &&
+      (m.name + ' ' + m.url).toLowerCase().includes(query.toLowerCase()),
   )
   const item = visible.find((m) => m.id === selected) || visible[0]
   const create = () => setEditor({})
   const total = (k) =>
     items.reduce((a, m) => a + Number(m[k] || 0), 0).toLocaleString()
   return (
-    <>
-      <header>
-        <div className="wrap row">
-          <Brand />
-          <div className="actions">
-            <span className="identity">{session.user.email}</span>
+    <MotionConfig reducedMotion="user">
+      <div className="console flex h-dvh w-full flex-col overflow-hidden bg-[#09090b] text-[#ededef] tabular-nums">
+        <header className="toolbar flex shrink-0 items-center justify-between">
+          <div className="crumb flex items-center gap-3">
             <button
+              className="toggleRail"
+              aria-label="Toggle monitors"
+              aria-expanded={rail}
+              onClick={() => setRail(!rail)}
+            >
+              <PanelLeft />
+            </button>
+            <Brand />
+            <span className="path">/</span>
+            <span className="path">Workspace</span>
+          </div>
+          <div className="metrics mono flex items-center">
+            {items &&
+              [
+                ['Active', items.filter((m) => m.status === 'active').length],
+                ['Checks', total('checks')],
+                ['Zero-AI Checks', total('skipped')],
+                ['Tokens', total('tokens_used')],
+              ].map(([label, value]) => (
+                <span key={label}>
+                  {label}: <b>{value}</b>
+                </span>
+              ))}
+          </div>
+          <div className="actions">
+            <button
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={refreshing}
+              onClick={async () => {
+                setRefreshing(true)
+                await refresh()
+                setRefreshing(false)
+              }}
+            >
+              <RefreshCw className={refreshing ? 'spin' : ''} />
+            </button>
+            <button className="primary" onClick={create}>
+              <Plus />
+              New monitor
+            </button>
+            <span className="email truncate" title={session.user.email}>
+              {session.user.email}
+            </span>
+            <button
+              aria-label="Sign out"
+              title="Sign out"
               onClick={async () => {
                 const { error } = await supabase.auth.signOut({
                   scope: 'local',
@@ -920,134 +1138,172 @@ function Dashboard({ session }) {
               }}
             >
               <LogOut />
-              Sign out
             </button>
           </div>
-        </div>
-      </header>
-      <main className="wrap">
-        <div className="row intro">
-          <div>
-            <small>WORKSPACE</small>
-            <h1>Monitors</h1>
-          </div>
-          <div className="actions">
-            <button aria-label="Refresh" onClick={refresh}>
-              <RefreshCw />
-            </button>
-            <button className="primary" onClick={create}>
-              <Plus />
-              New monitor
-            </button>
-          </div>
-        </div>
-        <ErrorNote message={error} />
-        {!items ? (
-          !error && <p>Loading monitors…</p>
-        ) : (
-          <>
-            <div className="stats">
-              {[
-                [
-                  Radar,
-                  'Active monitors',
-                  items.filter((m) => m.status === 'active').length,
-                ],
-                [Activity, 'Total checks', total('checks')],
-                [ScanLine, 'Checks without AI', total('skipped')],
-                [MessageSquareText, 'Generation tokens', total('tokens_used')],
-              ].map(([Icon, label, value]) => (
-                <div key={label}>
-                  <Icon />
-                  <div>
-                    <p>{label}</p>
-                    <strong>{value}</strong>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {!items.length ? (
-              <section className="panel empty">
-                <Scope />
-                <div>
-                  <small>GET STARTED</small>
-                  <h2>What should RADAR watch?</h2>
-                  <p>
-                    Choose a page and describe the change you care about. Your
-                    first check saves a baseline for future comparisons.
-                  </p>
-                  <button className="primary" onClick={create}>
-                    <Plus />
-                    Create your first monitor
+        </header>
+        <div className="relative flex min-h-0 flex-1">
+          <Grid />
+          {rail && (
+            <button
+              className="veil"
+              aria-label="Close monitors"
+              onClick={() => setRail(false)}
+            />
+          )}
+          <aside
+            className={
+              'flex w-[280px] shrink-0 flex-col xl:w-[320px] ' +
+              (rail ? 'shown' : '')
+            }
+          >
+            <div className="railTools">
+              <label className="finder">
+                <Search />
+                <input
+                  ref={search}
+                  type="search"
+                  aria-label="Search monitors"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search monitors"
+                />
+                <kbd>⌘K</kbd>
+              </label>
+              <div className="filters flex justify-between">
+                {['All', 'Active', 'Paused', 'Failed'].map((f) => (
+                  <button
+                    key={f}
+                    aria-pressed={filter === f}
+                    onClick={() => setFilter(f)}
+                  >
+                    {f}
                   </button>
-                </div>
-              </section>
-            ) : (
-              <div className="columns">
-                <aside className="panel">
-                  <label className="search">
-                    <Search />
-                    <input
-                      type="search"
-                      aria-label="Search monitors"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search monitors"
-                    />
-                  </label>
-                  {visible.map((m) => (
-                    <button
-                      key={m.id}
-                      aria-pressed={m.id === item?.id}
-                      onClick={() => setSelected(m.id)}
-                    >
-                      <Globe />
-                      <span>
-                        <strong>{m.name}</strong>
-                        <small>
-                          {labels[m.latest_decision] || 'Awaiting check'} ·{' '}
-                          {cadence(m.interval_mins)}
-                        </small>
-                      </span>
-                      <i
-                        className={m.status === 'active' ? 'active' : ''}
-                        aria-label={m.status}
-                      />
-                    </button>
-                  ))}
-                  {!visible.length && <p>No matching monitors.</p>}
-                </aside>
-                {item && (
-                  <Monitor
-                    key={item.id}
-                    item={item}
-                    version={version}
-                    update={refresh}
-                    edit={() => setEditor({ item })}
-                    remove={() => {
-                      setSelected('')
-                      refresh()
-                    }}
-                  />
-                )}
+                ))}
               </div>
+            </div>
+            <div className="min-h-0 overflow-y-auto">
+              {visible.map((m) => (
+                <button
+                  className="railItem"
+                  key={m.id}
+                  aria-pressed={item?.id === m.id}
+                  onClick={() => {
+                    setSelected(m.id)
+                    setRail(false)
+                  }}
+                >
+                  {item?.id === m.id && (
+                    <motion.i layoutId="selection" transition={glide} />
+                  )}
+                  <span
+                    className={
+                      'led ' +
+                      (m.status === 'paused'
+                        ? 'idle'
+                        : failed(m)
+                          ? 'fault'
+                          : 'ok')
+                    }
+                    aria-label={failed(m) ? m.status + ', failed' : m.status}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate">{m.name}</strong>
+                    <span className="domain mono block truncate">
+                      {new URL(m.url).hostname}
+                    </span>
+                  </span>
+                  <RelativeTime value={m.updated_at || m.created_at} />
+                </button>
+              ))}
+              {items && !visible.length && (
+                <p className="placeholder">
+                  {items.length ? 'No matching monitors.' : 'No monitors yet.'}
+                </p>
+              )}
+            </div>
+          </aside>
+          <main
+            key={item?.id}
+            className="relative min-w-0 flex-1 overflow-y-auto"
+          >
+            <ErrorNote message={error} />
+            {!items && !error && (
+              <p className="placeholder">Loading monitors…</p>
             )}
-          </>
+            {items && !items.length && (
+              <section className="empty">
+                <Radar />
+                <h2>What should RADAR watch?</h2>
+                <p>
+                  Choose a page and describe the change you care about. Your
+                  first check saves a baseline for future comparisons.
+                </p>
+                <button className="primary" onClick={create}>
+                  <Plus />
+                  Create your first monitor
+                </button>
+              </section>
+            )}
+            {items?.length > 0 && !item && (
+              <section className="empty">
+                <p>No monitors match your search and filters.</p>
+                <button
+                  onClick={() => {
+                    setFilter('All')
+                    setQuery('')
+                  }}
+                >
+                  Clear filters
+                </button>
+              </section>
+            )}
+            {item && (
+              <Monitor
+                key={item.id}
+                item={item}
+                version={version}
+                update={refresh}
+                notify={notify}
+                edit={() => setEditor({ item })}
+                remove={() => {
+                  setSelected('')
+                  refresh()
+                }}
+              />
+            )}
+          </main>
+        </div>
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              role="status"
+              className="toast"
+              key={toast.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+            >
+              {toast.message}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {editor && (
+          <Editor
+            item={editor.item}
+            close={() => setEditor(null)}
+            onSave={(m) => {
+              setEditor(null)
+              notify(editor.item ? 'Monitor updated' : 'Monitor created')
+              setFilter('All')
+              setRail(false)
+              setSelected(m.id)
+              setQuery('')
+              refresh()
+            }}
+          />
         )}
-      </main>
-      {editor && (
-        <Editor
-          item={editor.item}
-          close={() => setEditor(null)}
-          onSave={(m) => {
-            setEditor(null)
-            setSelected(m.id)
-            setQuery('')
-            refresh()
-          }}
-        />
-      )}
-    </>
+      </div>
+    </MotionConfig>
   )
 }
 export default function Workspace() {

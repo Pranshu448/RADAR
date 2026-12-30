@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Fold } from './Motion'
 
 function Preview({ text }) {
   const [open, setOpen] = useState(false)
@@ -26,13 +26,11 @@ function Preview({ text }) {
 }
 
 export function ChangeReport({ record }) {
-  const [open, setOpen] = useState(false)
   const {
     stories = [],
     summary,
     matched_excerpt: excerpt,
     delivery_results: results,
-    confidence,
   } = record
   const count = stories.length
   const deliveries = Object.entries(results || {})
@@ -45,31 +43,30 @@ export function ChangeReport({ record }) {
             ? count + (count === 1 ? ' new article' : ' new articles')
             : 'Matching change'}
         </strong>
-        {confidence != null && (
-          <small>{Math.round(confidence * 100)}% confidence</small>
-        )}
       </div>
       {count ? (
         <>
           <ol>
-            {stories.slice(0, open ? count : 3).map((title) => (
-              <li key={title}>{title}</li>
+            {stories.slice(0, 3).map((title, i) => (
+              <li key={i}>{title}</li>
             ))}
           </ol>
           {count > 3 && (
-            <button
-              className="reportMore"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
+            <Fold
+              after
+              label={
+                'Show ' +
+                (count - 3) +
+                ' more ' +
+                (count === 4 ? 'article' : 'articles')
+              }
             >
-              {open
-                ? 'Show less'
-                : 'Show ' +
-                  (count - 3) +
-                  ' more ' +
-                  (count === 4 ? 'article' : 'articles')}{' '}
-              <ChevronDown />
-            </button>
+              <ol start={4}>
+                {stories.slice(3).map((title, i) => (
+                  <li key={i}>{title}</li>
+                ))}
+              </ol>
+            </Fold>
           )}
         </>
       ) : (
@@ -100,37 +97,28 @@ export function ChangeReport({ record }) {
 }
 
 export function RawDiff({ text }) {
-  const [open, setOpen] = useState(false)
   if (!text) return null
   return (
-    <details
-      className="reportDetails"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>
-        Raw comparison <ChevronDown />
-      </summary>
-      {open && (
-        <pre tabIndex={0} aria-label="Raw comparison">
-          {text.split('\n').map((line, index) => (
-            <span
-              key={index}
-              className={
-                index < 2
-                  ? ''
-                  : line.startsWith('+')
-                    ? 'add'
-                    : line.startsWith('-')
-                      ? 'remove'
-                      : ''
-              }
-            >
-              {line}
-              {'\n'}
-            </span>
-          ))}
-        </pre>
-      )}
-    </details>
+    <Fold label="Raw comparison">
+      <pre tabIndex={0} aria-label="Raw comparison">
+        {text.split('\n').map((line, index) => (
+          <span
+            key={index}
+            className={
+              index < 2
+                ? ''
+                : line.startsWith('+')
+                  ? 'add'
+                  : line.startsWith('-')
+                    ? 'remove'
+                    : ''
+            }
+          >
+            {line}
+            {'\n'}
+          </span>
+        ))}
+      </pre>
+    </Fold>
   )
 }
